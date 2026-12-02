@@ -432,6 +432,13 @@
   .toll-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; margin-top: 8px; }
   .toll-form select, .toll-form input, .toll-form .btn { min-height: 44px; width: 100%; }
   .toll-form .wide { grid-column: 1 / -1; }
+  .trakt { margin-top: 14px; }
+  .trakt h3 { margin: 0 0 6px; }
+  .trakt .seg-row { display: flex; gap: 6px; }
+  .trakt .seg-row .btn { flex: 1; min-height: 44px; padding-left: 4px; padding-right: 4px; }
+  .trakt .seg-row .btn[aria-pressed="true"] { background: var(--sign); color: var(--on-sign); border-color: var(--sign); font-weight: 600; }
+  .trakt select { min-height: 44px; width: 100%; margin-top: 8px; }
+  #traktSet select { min-height: 44px; width: 100%; }
   .toll-icon span { display: block; padding: 1px 5px; border-radius: 8px; background: var(--pause); color: #fff; font: 600 11px var(--font-text); white-space: nowrap; transform: translate(-50%, -50%); width: max-content; }
   #placesFold > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
   .job-row .job-split, .ujob-head .split { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -586,6 +593,8 @@
       <span class="what">Körning, per hour</span><input type="text" id="artDrive" inputmode="numeric" maxlength="12" aria-label="Article for Körning"><input type="text" id="priceDrive" inputmode="decimal" maxlength="10" aria-label="Price per hour for Körning">
       <span class="what">Framkörning, per km</span><input type="text" id="artKm" inputmode="numeric" maxlength="12" aria-label="Article for Framkörning"><input type="text" id="priceKm" inputmode="decimal" maxlength="10" aria-label="Price per km for Framkörning">
       <span class="what">Montage, per hour</span><input type="text" id="artWork" inputmode="numeric" maxlength="12" aria-label="Article for Montage"><input type="text" id="priceWork" inputmode="decimal" maxlength="10" aria-label="Price per hour for Montage">
+      <span class="what">Traktamente, full day</span><input type="text" id="artTrakt" inputmode="numeric" maxlength="12" aria-label="Article for Traktamente, full day"><input type="text" id="priceTrakt" inputmode="decimal" maxlength="10" aria-label="Price for Traktamente, full day">
+      <span class="what">Traktamente, half day</span><input type="text" id="artTraktHalf" inputmode="numeric" maxlength="12" aria-label="Article for Traktamente, half day"><input type="text" id="priceTraktHalf" inputmode="decimal" maxlength="10" aria-label="Price for Traktamente, half day">
       <span class="what">Trängselskatt</span><input type="text" id="artToll" inputmode="numeric" maxlength="12" aria-label="Article for Trängselskatt"><span class="hint">as passed</span>
     </div>
   </details>
@@ -703,6 +712,13 @@
       <label><input class="sr" type="radio" name="round" id="round1" value="1"><span>1 min</span></label>
     </div>
   </fieldset>
+
+  <section class="inv" id="traktSet">
+    <h2>Traktamente</h2>
+    <p class="hint">Suggested for a day when you spend the night more than 50 km from home. Before 12:00 away, or after 19:00 home, is a full day; otherwise half. You say yes or no in the day.</p>
+    <label class="hint" for="traktBase">Home is</label>
+    <select id="traktBase" aria-label="Home, for traktamente"></select>
+  </section>
 
   <section class="inv" id="placesBox" hidden>
     <h2 id="placesTitle">Places</h2>
@@ -12114,7 +12130,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   // ---- what is kept on the phone ---------------------------------------
   const KEY = "worktrack-days-1";
   const store = { days: {}, places: [], roundMin: 30,     // days: start time -> the code's bytes as text
-    articles: { drive: { art: "", price: "" }, km: { art: "5", price: "5" }, work: { art: "", price: "" }, toll: { art: "", price: "" } },
+    articles: { drive: { art: "", price: "" }, km: { art: "5", price: "5" }, work: { art: "", price: "" }, toll: { art: "", price: "" }, trakt: { art: "", price: "300" }, trakthalf: { art: "", price: "150" } },
     invoiced: {},                                          // "day start|job" -> date it was invoiced
     extras: [],                                            // lines added by hand: { id, job, date, text, qty, unit, price }
     notes: {},                                             // day start -> what you wrote about that day
@@ -12122,6 +12138,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     renames: {},                                           // the job's name on the watch -> the name you gave it here
     jobPrices: {},                                         // job -> { work, drive, km }: a price of its own, where it differs from the normal one
     otherCar: {},                                          // jobs driven in someone else's car: their kilometres are not invoiced
+    trakt: {},                                              // Traktamente, per day, once you have said: { kind: "full" | "half" | "none", job }
+    traktBase: "",                                          // home, for traktamente: the name of one of your places ("" = Stockholm)
     toll: {},                                               // Trängselskatt, per day: { off: [passages taken away], add: [passages added by hand], ok: checked by you }
     todoOk: {},                                             // To do items you said are right, so they are not asked again
     theme: "auto",                                          // looks: as the phone, light or dark
@@ -12135,7 +12153,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         if (o.days && typeof o.days === "object") for (const [k, v] of Object.entries(o.days)) if (typeof v === "string") store.days[k] = v;
         if (Array.isArray(o.places)) store.places = o.places.filter((p) => p && typeof p.name === "string" && isFinite(p.lat) && isFinite(p.lon)).map((p) => ({ name: p.name, lat: +p.lat, lon: +p.lon }));
         if ([30, 15, 1].includes(o.roundMin)) store.roundMin = o.roundMin;
-        if (o.articles && typeof o.articles === "object") for (const k of ["drive", "km", "work"]) {
+        if (o.articles && typeof o.articles === "object") for (const k of ["drive", "km", "work", "toll", "trakt", "trakthalf"]) {
           const a = o.articles[k];
           if (a && typeof a === "object" && store.articles[k]) store.articles[k] = { art: String(a.art || "").slice(0, 12), price: String(a.price || "").slice(0, 10) };
         }
@@ -12151,6 +12169,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
           store.toll[k] = { off: Array.isArray(v.off) ? v.off.filter((x) => typeof x === "string").slice(0, 60) : [], ok: v.ok === true,
             add: Array.isArray(v.add) ? v.add.filter((x) => x && typeof x.id === "string" && x.at > 0 && isFinite(x.at)).slice(0, 40).map((x) => ({ id: x.id.slice(0, 20), at: Math.round(x.at), kind: x.kind === "essinge" ? "essinge" : "city", name: String(x.name || "").slice(0, 40), job: String(x.job || "").slice(0, 60) })) : [] };
         }
+        if (o.trakt && typeof o.trakt === "object") for (const [k, v] of Object.entries(o.trakt)) if (v && ["full", "half", "none"].includes(v.kind)) store.trakt[k] = { kind: v.kind, job: String(v.job || "").slice(0, 60) };
+        if (typeof o.traktBase === "string") store.traktBase = o.traktBase.slice(0, 40);
         if (o.todoOk && typeof o.todoOk === "object") for (const k of Object.keys(o.todoOk).slice(0, 400)) store.todoOk[k] = true;
         if (["auto", "light", "dark"].includes(o.theme)) store.theme = o.theme;
         if (Array.isArray(o.waiting)) store.waiting = o.waiting.filter((w) => w && Number.isInteger(w.start) && w.start > 0).slice(0, 127).map((w) => ({ start: w.start, mark: Number.isInteger(w.mark) && w.mark > 0 && w.mark < 256 ? w.mark : 0 }));
@@ -12165,7 +12185,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     for (const [job, p] of Object.entries(o)) {
       if (!p || typeof p !== "object" || store.jobPrices[job]) continue;
       const mine = {};
-      for (const kind of ["drive", "km", "work"]) if (typeof p[kind] === "string" && num(p[kind]) !== null) mine[kind] = p[kind].slice(0, 10);
+      for (const kind of ["drive", "km", "work", "trakt", "trakthalf"]) if (typeof p[kind] === "string" && num(p[kind]) !== null) mine[kind] = p[kind].slice(0, 10);
       if (Object.keys(mine).length) store.jobPrices[job.slice(0, 60)] = mine;
     }
   }
@@ -12436,6 +12456,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
 
     if (!day.example && !day.summed) box.appendChild(fixBox(day));
     if (!day.example && !day.summed) { const toll = tollBox(day); if (toll) box.appendChild(toll); }
+    if (!day.example) box.appendChild(traktBox(day));
 
     // When you were on each site, to the minute: your own record next to the site's log.
     const visits = I.siteLog(day);
@@ -12648,7 +12669,12 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const last = d.parts.length ? isoAt(d, d.parts[d.parts.length - 1].to - 1) : isoDate(d);
       if (!d.summed && last > isoDate(d) && !store.todoOk["night|" + d.key]) items.push([`${shortDay(d)} runs past midnight. Right?`, () => openDay(d.key, true), okay("night|" + d.key)]);
     }
-    // 3. Trängselskatt that the page worked out by itself: is it right?
+    // 3. Traktamente the page suggests (a night away from home): yes or no?
+    for (const d of recent) {
+      const t = traktOf(d, list);
+      if (t.suggested && !t.chosen) items.push([`${shortDay(d)}: traktamente, ${t.suggested.kind === "full" ? "full day" : "half day"}? OK adds it`, () => openDay(d.key), () => { store.trakt[d.key] = { kind: t.suggested.kind, job: t.suggested.job }; save(); render(); }]);
+    }
+    // 4. Trängselskatt that the page worked out by itself: is it right?
     for (const d of recent) {
       const toll = tollOf(d), auto = toll.priced.filter((p) => p.auto && p.kr > 0);
       if (auto.length && !toll.ok) items.push([`${shortDay(d)}: trängselskatt ${toll.sum} kr, ${auto.length === 1 ? "1 passage" : auto.length + " passages"}. Right?`, () => openDay(d.key), () => { tollNote(d.key).ok = true; save(); render(); }]);
@@ -13379,6 +13405,76 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   // ---- invoice per job ------------------------------------------------------
   const ARTKEY = { drive: "drive", km: "km", work: "work", toll: "toll" };
 
+  // ---- Traktamente -----------------------------------------------------------------------
+  // Suggested by Skatteverket's rule of thumb: a night spent more than 50 km from home. The day you leave
+  // is a full day if you set off before 12:00, the day you come home if you are back after 19:00; else half.
+  // The days in between are full days. It is a suggestion: nothing is invoiced until you say so in the day (or OK in To do).
+  const TRAKT_FAR = 50000, STOCKHOLM = { lat: 59.3293, lon: 18.0686, name: "Stockholm" };
+  const homeBase = () => { const p = store.places.find((x) => x.name === store.traktBase); return p ? { lat: p.lat, lon: p.lon, name: p.name } : STOCKHOLM; };
+  const endsOf = (day) => {
+    const pts = []; if (day.startAt) pts.push(day.startAt);
+    for (const p of day.parts) { if (p.a) pts.push(p.a); if (p.b) pts.push(p.b); }
+    return pts.length ? [pts[0], pts[pts.length - 1]] : null;
+  };
+  function traktOf(day, list) {
+    const said = store.trakt[day.key], jobs = [...new Set(day.parts.map((p) => p.project || ""))];
+    let suggested = null;
+    const ends = day.example || !day.parts.length ? null : endsOf(day);
+    if (ends) {
+      const home = homeBase(), far = (pt) => I.metres(home, pt), wokeAway = far(ends[0]) > TRAKT_FAR;
+      let nightAway = far(ends[1]) > TRAKT_FAR;
+      // the next day tells where the night really was, when it is the very next date
+      const next = (list || []).find((d) => d.start > day.start && !d.example), nextEnds = next ? endsOf(next) : null;
+      if (nightAway && nextEnds && dayNo(isoDate(next)) - dayNo(isoDate(day)) === 1 && far(nextEnds[0]) <= TRAKT_FAR) nightAway = false;
+      if (wokeAway || nightAway) {
+        const first = local(day, day.parts[0].from), last = local(day, day.parts[day.parts.length - 1].to), km = Math.round(far(nightAway ? ends[1] : ends[0]) / 1000);
+        const kind = wokeAway && nightAway ? "full" : nightAway ? (first.getUTCHours() < 12 ? "full" : "half") : (last.getUTCHours() >= 19 && (last.getUTCHours() > 19 || last.getUTCMinutes() > 0) ? "full" : "half");
+        const why = wokeAway && nightAway ? `nights away before and after (${km} km from ${home.name})` : nightAway ? `the night after is away (${km} km from ${home.name}); you set off at ${clock(day, day.parts[0].from)}` : `the night before was away (${km} km from ${home.name}); the day ended at ${clock(day, day.parts[day.parts.length - 1].to)}`;
+        // the job you worked on most that day
+        const secs = new Map(); for (const p of day.parts) if (p.kind === "work") secs.set(p.project || "", (secs.get(p.project || "") || 0) + p.to - p.from);
+        const job = secs.size ? [...secs.entries()].sort((a, b) => b[1] - a[1])[0][0] : jobs[0] || "";
+        suggested = { kind, job, why };
+      }
+    }
+    // nothing is put on the invoice until you have said so
+    const kind = said ? said.kind : "none", job = said && jobs.includes(real(said.job)) ? real(said.job) : suggested ? suggested.job : jobs[0] || "";
+    return { kind, job, jobs, suggested, chosen: !!said };
+  }
+  function traktRow(day, list) {
+    const t = traktOf(day, list);
+    if (t.kind !== "full" && t.kind !== "half") return null;
+    const key = t.kind === "full" ? "trakt" : "trakthalf", a = store.articles[key], own = (store.jobPrices[t.job] || {})[key], price = num(own || a.price);
+    return { row: { kind: key, project: t.job, at: day.start, qty: 1, unit: "st", text: `${ddmmOf(day)} Traktamente ${t.kind === "full" ? "hel dag" : "halv dag"}` }, art: a.art, price };
+  }
+  let traktOpen = null, shownDays = [];     // every day, as last read (set when the page is drawn)
+  function traktBox(day) {
+    const list = shownDays, t = traktOf(day, list), key = day.key, box = el("div", "trakt"), r = traktRow(day, list);
+    box.id = "trakt-" + key;
+    if (!t.suggested && !t.chosen && traktOpen !== key) {
+      const add = el("button", "linkish", "Add traktamente"); add.type = "button"; add.id = "trakt-add-" + key;
+      add.addEventListener("click", () => { traktOpen = key; render(); });
+      box.appendChild(add);
+      return box;
+    }
+    box.appendChild(el("h3", "", "Traktamente" + (r && r.price !== null ? ` · ${kr(r.price)} kr` : "")));
+    const row = el("div", "seg-row");
+    for (const [kind, text] of [["none", "None"], ["half", "Half day"], ["full", "Full day"]]) {
+      const b = el("button", "btn small", text); b.type = "button"; b.dataset.kind = kind; b.setAttribute("aria-pressed", t.chosen && t.kind === kind ? "true" : "false");
+      b.addEventListener("click", () => { store.trakt[key] = { kind, job: t.job }; traktOpen = null; save(); render(); say("ok", kind === "none" ? `No traktamente for ${dateTitle(day)}.` : `Traktamente, ${kind === "full" ? "full day" : "half day"}, for ${dateTitle(day)}.`); });
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+    if (t.jobs.length > 1 && t.kind !== "none") {
+      const pick = el("select"); pick.setAttribute("aria-label", "Traktamente for which job");
+      for (const j of t.jobs) { const o = el("option", "", "For " + jobName(j)); o.value = j; pick.appendChild(o); }
+      pick.value = t.job;
+      pick.addEventListener("change", () => { store.trakt[key] = { kind: t.kind, job: pick.value }; save(); render(); });
+      box.appendChild(pick);
+    }
+    box.appendChild(el("p", "hint", t.suggested ? `Suggested ${t.suggested.kind === "full" ? "full day" : "half day"}: ${t.suggested.why}.` + (t.chosen ? "" : " Tap it to put it on the invoice, or None.") : "Not suggested: as far as the watch saw, you were home both nights."));
+    return box;
+  }
+
   // ---- Trängselskatt ---------------------------------------------------------------------
   // What the page works out by itself (where a drive in your own car crossed the edge of Stockholm's inner
   // city) and what you changed by hand: passages taken away, passages added. All of it with its amount.
@@ -13493,6 +13589,9 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         const price = num(own || a.price);
         out.push({ day, date: rowDate(day, row), when: day.start, job: row.project || "", row, key: day.key + "|" + (row.project || ""), art: a.art, price, amount: price === null ? null : Math.round(row.qty * price * 100) / 100 });
       }
+      // Traktamente: one line for the day, on the job you worked on
+      const trakt = traktRow(day, list);
+      if (trakt) out.push({ day, date: isoDate(day), when: day.start, job: trakt.row.project || "", row: trakt.row, key: day.key + "|" + (trakt.row.project || ""), art: trakt.art, price: trakt.price, amount: trakt.price, trakt: true });
       // Trängselskatt: one line per job and date, at what was passed (not a price of yours)
       for (const row of tollRows(day)) out.push({ day, date: rowDate(day, row), when: day.start, job: row.project || "", row, key: day.key + "|" + (row.project || ""), art: store.articles.toll.art, price: row.kr, amount: row.kr, toll: true });
     }
@@ -13551,7 +13650,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     const priceBox = (j) => {
       const wrap = el("div", "car"), grid = el("div", "prices"), mine = store.jobPrices[j] || {};
       wrap.appendChild(el("span", "label", "Prices for this job, kr"));
-      for (const [kind, text] of [["work", "Montage, per hour"], ["drive", "Körning, per hour"], ["km", "Framkörning, per km"]]) {
+      for (const [kind, text] of [["work", "Montage, per hour"], ["drive", "Körning, per hour"], ["km", "Framkörning, per km"], ["trakt", "Traktamente, full day"], ["trakthalf", "Traktamente, half day"]]) {
         const input = el("input"), lab = el("label", "", text), normal = store.articles[kind].price;
         input.type = "text"; input.inputMode = "decimal"; input.maxLength = 10; input.id = `price-${kind}-${jobs.indexOf(j)}`; lab.htmlFor = input.id;
         input.value = mine[kind] || ""; input.placeholder = normal ? `normal: ${normal}` : "normal: none";
@@ -13927,7 +14026,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     takeRenames(o.renames);
     takeCars(o.otherCar);
     takePrices(o.jobPrices);
-    if (o.articles && typeof o.articles === "object") for (const kind of ["drive", "km", "work"]) {
+    if (o.articles && typeof o.articles === "object") for (const kind of ["drive", "km", "work", "toll", "trakt", "trakthalf"]) {
       const a = o.articles[kind], mine = store.articles[kind];
       if (a && typeof a === "object") { if (!mine.art && a.art) mine.art = String(a.art).slice(0, 12); if (!mine.price && a.price) mine.price = String(a.price).slice(0, 10); }
     }
@@ -13943,7 +14042,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     marking = false; save(); render();
     say("ok", jobName(invJob) + (anyOpen ? " marked as invoiced." : " marked as not invoiced."));
   });
-  for (const [id, kind, field] of [["artDrive", "drive", "art"], ["priceDrive", "drive", "price"], ["artKm", "km", "art"], ["priceKm", "km", "price"], ["artWork", "work", "art"], ["priceWork", "work", "price"]]) {
+  for (const [id, kind, field] of [["artDrive", "drive", "art"], ["priceDrive", "drive", "price"], ["artKm", "km", "art"], ["priceKm", "km", "price"], ["artWork", "work", "art"], ["priceWork", "work", "price"], ["artTrakt", "trakt", "art"], ["priceTrakt", "trakt", "price"], ["artTraktHalf", "trakthalf", "art"], ["priceTraktHalf", "trakthalf", "price"]]) {
     $(id).addEventListener("change", () => {
       const v = $(id).value.trim();
       if (field === "price" && v && num(v) === null) { $(id).value = store.articles[kind].price; say("error", "Type the price as a number, like 450 or 5,50."); return; }
@@ -13955,6 +14054,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   function draw() {
     showTab();
     const list = days(), real = list.length > 0;
+    shownDays = list;
     const inMonth = renderCal(list);
     const shown = !real ? [EXAMPLE] : ALL ? list : list.filter((d) => inMonth.has(d.key));     // one month at a time
     const holder = $("days");
@@ -13977,10 +14077,14 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     jobList = [...new Set(list.slice().reverse().flatMap((d) => d.parts.map((p) => p.project)).concat(store.extras.map((x) => x.job)).filter(Boolean))];
     renderCharts(list);
     renderMap(list);
-    for (const [id, kind, field] of [["artDrive", "drive", "art"], ["priceDrive", "drive", "price"], ["artKm", "km", "art"], ["priceKm", "km", "price"], ["artWork", "work", "art"], ["priceWork", "work", "price"]]) {
+    for (const [id, kind, field] of [["artDrive", "drive", "art"], ["priceDrive", "drive", "price"], ["artKm", "km", "art"], ["priceKm", "km", "price"], ["artWork", "work", "art"], ["priceWork", "work", "price"], ["artTrakt", "trakt", "art"], ["priceTrakt", "trakt", "price"], ["artTraktHalf", "trakthalf", "art"], ["priceTraktHalf", "trakthalf", "price"]]) {
       if (document.activeElement !== $(id)) $(id).value = store.articles[kind][field];
     }
     if (document.activeElement !== $("artToll")) $("artToll").value = store.articles.toll.art;
+    const base = $("traktBase");
+    base.textContent = "";
+    for (const name of ["Stockholm"].concat(store.places.map((p) => p.name))) { const o = el("option", "", name === "Stockholm" ? "Stockholm (the centre)" : name); o.value = name === "Stockholm" ? "" : name; base.appendChild(o); }
+    base.value = store.places.some((p) => p.name === store.traktBase) ? store.traktBase : "";
     for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === store.theme;
     $("placesFold").hidden = store.places.length === 0;
     $("placesSum").textContent = store.places.length === 1 ? "Show the place" : `Show the ${store.places.length} places`;
@@ -14141,6 +14245,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   // Looks: as the phone is set, or always light, or always dark
   function applyTheme() { if (store.theme === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = store.theme; }
   for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener("change", () => { if (r.checked) { store.theme = r.value; applyTheme(); save(); render(); } });
+  $("traktBase").addEventListener("change", () => { store.traktBase = $("traktBase").value; save(); render(); say("ok", `Home for traktamente: ${store.traktBase || "Stockholm"}.`); });
   $("artToll").addEventListener("change", () => { store.articles.toll.art = $("artToll").value.trim().slice(0, 12); save(); render(); });
   $("foldAll").addEventListener("click", () => {
     const list = days().filter((d) => $("day-" + d.key));      // the days on the screen
@@ -14150,7 +14255,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   $("copyAll").addEventListener("click", () => copy(days().map((d) => I.asText(linesOf(d).rows)).filter(Boolean).join("\n"), () => flash($("copyAll"), "Copied")));
 
   // ---- which version this is, and getting the next one --------------------------------
-  const APP = "14", BUILT = "2 Dec 2026";
+  const APP = "15", BUILT = "2 Dec 2026";
   $("aboutText").textContent = `WorkTrack Days, app ${APP}` + (BUILT.startsWith("__") ? "." : `, made ${BUILT}.`);
   $("updateNow").addEventListener("click", () => location.reload());
   $("updateCheck").hidden = true;
