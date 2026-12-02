@@ -133,7 +133,24 @@
   details { border-top: 1.5px solid var(--rule); padding-top: 12px; }
   summary { cursor: pointer; font: 600 18px var(--font-head); border-radius: 4px; }
   .place-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .place-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .place-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .place-list li input[type="text"] { flex: none; width: 100%; min-width: 0; }
+  .place-list li .used { grid-column: 1 / -1; color: var(--ink-soft); font-size: 15px; }
+  #jobLines { display: contents; }
+  html:not(.flat) #view-jobs:not(.one-job) #jobLines, html:not(.flat) #view-jobs.one-job #artBox, html:not(.flat) #view-jobs.one-job #invPick,
+  html:not(.flat) #view-jobs.one-job .ujob:not(.open), html:not(.flat) #view-jobs.one-job #unsentTitle, html:not(.flat) #view-jobs.one-job #sentTitle,
+  html:not(.flat) #view-jobs.one-job .ujobs > .hint { display: none; }
+  html:not(.flat) #view-jobs.one-job .ujob-head .arrow { visibility: hidden; }
+  #jobBack { align-self: flex-start; }
+  .prices { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 6px 8px; align-items: center; }
+  .prices input[type="text"] { flex: none; width: 100%; min-height: 40px; }
+  .todo { background: var(--sheet); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .todo .label { font: 600 13px var(--font-text); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+  .todo ul { list-style: none; margin: 0; padding: 0; }
+  .todo-row { all: unset; box-sizing: border-box; width: 100%; min-height: 46px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; border-top: 1px solid var(--rule); cursor: pointer; font-weight: 500; }
+  .todo li:first-child .todo-row { border-top: none; }
+  .todo-row:focus-visible { outline: 3px solid var(--sign); outline-offset: 2px; }
+  .todo-row .go-mark { color: var(--sign); font-weight: 600; }
   .foot { color: var(--ink-soft); font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
 
   /* the box that appears when the phone will not copy by itself */
@@ -391,6 +408,16 @@
   .tile .u { font-size: 13px; color: var(--ink-soft); }
   div.tl-row { cursor: default; }
   .acts-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* after a scan: what was read, what to press on the watch, and which days the watch still has */
+  #scanBox { display: flex; flex-direction: column; gap: 10px; }
+  #scanBox:empty { display: none; }
+  .gotbar { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
+  .gotbar b { font-weight: 700; overflow-wrap: anywhere; }
+  .gotbar.warn { border-color: var(--pause); }
+  .gotbar .btn { min-height: 44px; }
+  .job-row .job-split, .ujob-head .split { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .job-row .job-split { grid-column: 1 / -1; }
+  .ujob-head .split { grid-column: 2 / -1; }
   .acts-row .btn { flex: 1 1 auto; }
 
   /* Days: the month as a calendar */
@@ -416,7 +443,9 @@
   .rename { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; }
   .rename .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .car { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--rule); }
-  .car input, .fix-form .check input { width: 22px; height: 22px; flex: none; }
+  .car .label { font: 600 13px var(--font-text); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+  .prices label { font-weight: 500; }
+  .car input[type="checkbox"], .fix-form .check input { width: 22px; height: 22px; flex: none; }
   .fix-form .check { text-transform: none; letter-spacing: 0; font-size: 17px; color: var(--ink); }
   .rename label { font: 600 13px var(--font-text); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .rename input[type="text"] { flex: none; width: 100%; }
@@ -477,19 +506,21 @@
           <ol class="steps">
             <li>On the watch: Menu, then Finish day. A code appears.</li>
             <li>Tap <b>Scan the watch</b> and point the phone at the code. It is read by itself.</li>
-            <li>The day shows up here.</li>
+            <li>The day shows up here. Then press the top button on the watch: it means "scanned".</li>
           </ol>
         </div>
         <p class="hint">Hold the phone about a hand's width from the watch. If the watch screen goes dark, tap it. If the camera does not start, use <b>Choose a photo</b>, or take a photo from the scan screen.</p>
         <p class="hint">No code for a day? Open <b>Days</b> and tap the date to add it by hand.</p>
       </div>
     </section>
+    <div id="scanBox"></div>
     <div id="todayCard"></div>
   </section>
 
   <!-- JOBS: what to invoice -->
   <section class="view" id="view-jobs">
     <p class="hint empty" id="jobsEmpty" hidden>No jobs yet. They appear here when you have scanned a day.</p>
+    <button class="btn small" id="jobBack" type="button" hidden>&#8249; All jobs</button>
   <section class="inv" id="inv" hidden aria-labelledby="invTitle">
     <h2 class="day-head tab-head"><button class="day-toggle" id="invToggle" type="button" aria-expanded="false" aria-controls="invBody"><span class="arrow"></span><span class="date" id="invTitle">Invoice per job</span><span></span><span class="info" id="invInfo"></span></button></h2>
     <div class="inv-body" id="invBody" hidden>
@@ -497,6 +528,7 @@
     <div class="ujobs" id="unsent"></div>
     <h3 class="chart-title" id="sentTitle" hidden>Invoiced</h3>
     <div class="ujobs" id="sentJobs" hidden></div>
+    <div id="jobLines">
     <h3 class="chart-title" id="invLinesTitle">Lines to copy into Fortnox</h3>
     <div class="inv-pick" id="invPick">
       <label for="invJob">Job</label>
@@ -524,11 +556,12 @@
       <button class="btn small" id="invMark" type="button">Mark as invoiced</button>
     </div>
     </div>
+    </div>
   </section>
 
   <details id="artBox">
-    <summary>Fortnox articles and prices</summary>
-    <p class="hint" style="margin-top:8px">Used on the invoice lines and in the exported file. Leave a box empty if you don't use it.</p>
+    <summary>Fortnox articles and normal prices</summary>
+    <p class="hint" style="margin-top:8px">Used on the invoice lines and in the exported file. Leave a box empty if you don't use it. A job can have its own prices: open the job.</p>
     <div class="art-grid">
       <span></span><label>Article</label><label>Price, kr</label>
       <span class="what">Körning, per hour</span><input type="text" id="artDrive" inputmode="numeric" maxlength="12" aria-label="Article for Körning"><input type="text" id="priceDrive" inputmode="decimal" maxlength="10" aria-label="Price per hour for Körning">
@@ -643,11 +676,12 @@
     </div>
   </fieldset>
 
-  <details id="placesBox" hidden>
-    <summary id="placesTitle">Places</summary>
-    <p class="hint" style="margin-top:8px">A drive that starts or ends within 800 m of a place gets its name.</p>
+  <section class="inv" id="placesBox" hidden>
+    <h2 id="placesTitle">Places</h2>
+    <p class="hint">A drive that starts or ends within 800 m of a place gets its name.</p>
+    <p class="hint" id="placesEmpty" hidden>No places yet. A place is saved when you say what a spot is called, on Today or on the map.</p>
     <ul class="place-list" id="placeList"></ul>
-  </details>
+  </section>
 
   <section class="inv" id="all" hidden>
     <h2>Everything you have</h2>
@@ -11499,12 +11533,14 @@ const WorkTrackCode = (() => {
     const layout = u8();
     // layout 2 = layout 1 plus the route of each drive and where the day began (watch version 11)
     // layout 3 = layout 2 plus the average heart rate of each stretch and of the pauses (watch version 12)
-    if (layout !== 1 && layout !== 2 && layout !== 3) throw new Error("This code comes from a newer WorkTrack than this page knows.");
+    // layout 4 = layout 3 plus the time of each route point, and the days still waiting on the watch (watch version 13)
+    if (layout !== 1 && layout !== 2 && layout !== 3 && layout !== 4) throw new Error("This code comes from a newer WorkTrack than this page knows.");
     const start = u32();
     const zoneMin = (u8() - 64) * 15;
     const nProjects = u8(), nParts = u8(), flags = u8();
     const hasPlaces = (flags & 1) !== 0, summed = (flags & 2) !== 0;
     const hasRoutes = layout >= 2 && (flags & 4) !== 0, hasStart = layout >= 2 && (flags & 8) !== 0, hasHearts = layout >= 3 && (flags & 16) !== 0;
+    const hasTimes = layout >= 4 && (flags & 32) !== 0, hasWaiting = layout >= 4 && (flags & 64) !== 0;
     const point = (lat, lon) => (lat === 0 && lon === 0 ? null : { lat, lon });
     let startAt = null;                                  // where the day began, when it began with work
     if (hasStart) { const la = place(), lo = place(); startAt = point(la, lo); }
@@ -11527,7 +11563,11 @@ const WorkTrackCode = (() => {
         if (hasPlaces) { const la = place(), lo = place(), lb = place(), ob = place(); part.a = point(la, lo); part.b = point(lb, ob);
           if (hasRoutes) {                               // points noted on the way, each as its distance from where the drive began
             const n = u8(), la4 = Math.round(la * 10000), lo4 = Math.round(lo * 10000);
-            for (let k = 0; k < n; k++) { const dLat = s16(), dLon = s16(); part.route.push({ lat: (la4 + dLat) / 10000, lon: (lo4 + dLon) / 10000 }); }
+            for (let k = 0; k < n; k++) {
+              const dLat = s16(), dLon = s16(), spot = { lat: (la4 + dLat) / 10000, lon: (lo4 + dLon) / 10000 };
+              if (hasTimes) { const m = u8(); if (m !== 255) spot.at = part.from + m * 60; }   // minutes after the drive began
+              part.route.push(spot);
+            }
           }
         }
       }
@@ -11535,15 +11575,46 @@ const WorkTrackCode = (() => {
     }
     let pauseHr = 0;                                     // beats per minute, 0 = not known
     if (hasHearts) { pauseHr = u8(); for (const part of parts) part.hr = u8(); }
+    // the day itself ends here; what follows is the watch's list of days that still wait to be scanned
+    const coreLen = i, waiting = [];
+    let moreWaiting = false;
+    if (hasWaiting) {
+      const head = u8(), n = head & 0x7f;
+      moreWaiting = (head & 0x80) !== 0;
+      for (let k = 0; k < n; k++) { const at = u32(), mark = u8(); waiting.push({ start: at, mark }); }
+    }
     if (i !== b.length) throw new Error("The code has extra data at the end.");
-    return { start, zoneMin, hasPlaces, summed, hasRoutes, hasHearts, pauseHr, startAt, projects, parts };
+    return { start, zoneMin, hasPlaces, summed, hasRoutes, hasHearts, hasTimes, pauseHr, startAt, projects, parts, coreLen, waiting, moreWaiting, mark: markOf(b.slice(0, coreLen)) };
+  }
+
+  // The day's own bytes: without the waiting list, and with the two bytes
+  // that change when the watch shows a code (layout and flags) set as the
+  // day alone would have them. Two scans of one unchanged day give the same core.
+  function coreOf(input) {
+    const b = Array.from(input, (x) => x & 0xff);
+    if (b.length < 10 || b[0] !== 0x57) return b;
+    let len = b.length;
+    try { len = unpackDay(b).coreLen; } catch (e) { return b; }
+    const core = b.slice(0, len);
+    core[9] &= ~64;
+    core[1] = core[9] & 32 ? 4 : core[9] & 16 ? 3 : core[9] & 12 ? 2 : 1;
+    return core;
+  }
+  const sameDay = (x, y) => { const a = coreOf(x), c = coreOf(y); return a.length === c.length && a.every((v, k) => v === c[k]); };
+
+  // The watch's check number of a day, 1 to 255 (see markOf in DayCode.mc):
+  // every byte folded together, but for the layout and the flags.
+  function markOf(core) {
+    let x = 0;
+    for (let k = 0; k < core.length; k++) if (k !== 1 && k !== 9) x ^= core[k] & 0xff;
+    return x === 0 ? 255 : x;
   }
 
   // bytes <-> text, for keeping scanned days in the browser
   const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes));
   const fromBase64 = (s) => Array.from(atob(s), (c) => c.charCodeAt(0));
 
-  return { unpackDay, toBase64, fromBase64 };
+  return { unpackDay, coreOf, sameDay, markOf, toBase64, fromBase64 };
 })();
 if (typeof module === "object" && module.exports) module.exports = WorkTrackCode;
 
@@ -11551,6 +11622,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackCode
 //   06/11 08:00-10:00 Körning Nynäshamn-Tystberga 2h 102km      2,00 h
 //   Framkörning 102                                           102,00 km
 //   06/11 MONTAGE 7h 10:00-17:00                                6,50 h
+// A drive in someone else's car is invoiced for its time only: its line
+// has no kilometres, and there is no Framkörning line for it.
 const WorkTrackInvoice = (() => {
   const pad = (n) => String(n).padStart(2, "0");
   const comma = (x, digits) => x.toFixed(digits).replace(".", ",");
@@ -11610,9 +11683,10 @@ const WorkTrackInvoice = (() => {
         const dist = mine.length === g.parts.length ? all : Math.round(mine.reduce((s, p) => s + p.metres, 0) / 1000);
         driven += all; km += dist;
         if (all - dist > 0) skipped.push({ project: g.project, qty: all - dist });
+        // the line says only the kilometres that are invoiced: none for a drive that was not in your own car
         rows.push({ kind: "drive", project: g.project, partIndex: g.index, at: first.from, qty: h, unit: "h", exactMin: Math.round(exact / 60), from: first.a, to: last.b,
-          fromName: name(first.a, first.an), toName: name(last.b, last.bn), suggestTo: g.project,
-          text: `${ddmm(first.from)} ${hhmm(from)}-${hhmm(to)} ${o.driveWord} ${name(first.a, first.an)}-${name(last.b, last.bn)} ${plain(h)}h ${all}km` });
+          fromName: name(first.a, first.an), toName: name(last.b, last.bn), suggestTo: g.project, driven: all, theirs: all - dist,
+          text: `${ddmm(first.from)} ${hhmm(from)}-${hhmm(to)} ${o.driveWord} ${name(first.a, first.an)}-${name(last.b, last.bn)} ${plain(h)}h` + (mine.length ? ` ${dist}km` : "") });
         if (mine.length) rows.push({ kind: "km", project: g.project, partIndex: g.index, at: first.from, qty: dist, unit: "km", text: `${o.kmWord} ${dist}` });
       } else {
         rows.push({ kind: "work", project: g.project, partIndex: g.index, at: first.from, qty: h, unit: "h", exactMin: Math.round(exact / 60),
@@ -11652,10 +11726,12 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackInvo
 const WorkTrackTimeline = (() => {
   const hecto = (m) => Math.max(0, Math.round(m / 100) * 100);
   const point = (p) => (p && isFinite(p.lat) && isFinite(p.lon) ? { lat: +p.lat, lon: +p.lon } : null);
+  // a point on the way keeps the moment the watch noted it (watch version 13), when it has one
+  const spot = (p) => { const q = point(p); if (q && p.at > 0 && isFinite(p.at)) q.at = Math.round(p.at); return q; };
   const copy = (p) => ({ kind: p.kind === "drive" ? "drive" : "work", project: String(p.project || ""), from: Math.round(p.from), to: Math.round(p.to),
     metres: p.kind === "drive" ? hecto(+p.metres || 0) : 0, a: p.kind === "drive" ? point(p.a) : null, b: p.kind === "drive" ? point(p.b) : null,
     an: p.kind === "drive" ? String(p.an || "").slice(0, 40) : "", bn: p.kind === "drive" ? String(p.bn || "").slice(0, 40) : "",
-    route: p.kind === "drive" && Array.isArray(p.route) ? p.route.map(point).filter(Boolean) : [],        // the points the watch noted on the way
+    route: p.kind === "drive" && Array.isArray(p.route) ? p.route.map(spot).filter(Boolean) : [],        // the points the watch noted on the way
     car: p.kind === "drive" && (p.car === "own" || p.car === "other") ? p.car : "",                        // whose car, when it is not what the job says
     hr: p.hr > 0 && p.hr <= 255 ? Math.round(p.hr) : 0 });                                               // its average heart rate, 0 = not known
 
@@ -11805,7 +11881,9 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     notes: {},                                             // day start -> what you wrote about that day
     edits: {},                                             // day start -> the day's stretches after you changed them by hand
     renames: {},                                           // the job's name on the watch -> the name you gave it here
+    jobPrices: {},                                         // job -> { work, drive, km }: a price of its own, where it differs from the normal one
     otherCar: {},                                          // jobs driven in someone else's car: their kilometres are not invoiced
+    waiting: [], waitingMore: false,                        // the days the watch said still wait there, at the last scan (watch version 13)
     backupAt: 0, backupAsk: 0 };                           // when a backup file was last saved, and when "Later" was last tapped
   let kept = true;                                         // false if the browser will not keep anything
   function load() {
@@ -11825,10 +11903,22 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         if (o.edits && typeof o.edits === "object") for (const [k, v] of Object.entries(o.edits)) { const c = T.clean(v); if (c && k in store.days) store.edits[k] = c; }
         takeRenames(o.renames);
         takeCars(o.otherCar);
+        takePrices(o.jobPrices);
+        if (Array.isArray(o.waiting)) store.waiting = o.waiting.filter((w) => w && Number.isInteger(w.start) && w.start > 0).slice(0, 127).map((w) => ({ start: w.start, mark: Number.isInteger(w.mark) && w.mark > 0 && w.mark < 256 ? w.mark : 0 }));
+        store.waitingMore = o.waitingMore === true && store.waiting.length > 0;
         if (o.backupAt > 0) store.backupAt = +o.backupAt;
         if (o.backupAsk > 0) store.backupAsk = +o.backupAsk;
       }
     } catch (e) { kept = false; }
+  }
+  function takePrices(o) {
+    if (!o || typeof o !== "object") return;
+    for (const [job, p] of Object.entries(o)) {
+      if (!p || typeof p !== "object" || store.jobPrices[job]) continue;
+      const mine = {};
+      for (const kind of ["drive", "km", "work"]) if (typeof p[kind] === "string" && num(p[kind]) !== null) mine[kind] = p[kind].slice(0, 10);
+      if (Object.keys(mine).length) store.jobPrices[job.slice(0, 60)] = mine;
+    }
   }
   function takeCars(o) {
     if (!o || typeof o !== "object") return;
@@ -11963,7 +12053,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     $("moreBtn").setAttribute("aria-label", tab === "more" ? "Close the settings" : "Settings and backup");
   }
   function go(name) { marking = false; renaming = null; setTab(name); render(); window.scrollTo(0, 0); }
-  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => go(b.dataset.tab));
+  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => { jobPage = null; mapChosen = false; go(b.dataset.tab); });      // Jobs opens on the list, Map on the newest day
   $("moreBtn").addEventListener("click", () => go(tab === "more" ? tabBefore : "more"));
   $("helpBtn").addEventListener("click", () => { const box = $("helpBox"); box.hidden = !box.hidden; $("helpBtn").setAttribute("aria-expanded", box.hidden ? "false" : "true"); });
   // Open one day on the Days screen (and its "Fix the times" box, if asked).
@@ -12141,11 +12231,71 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
 
   // ---- Today: the day just scanned (or the newest one), to check at a glance --------
   let todayKey = null;           // the day scanned last in this sitting
+  // ---- Today: right after a scan ------------------------------------------------------
+  let got = null;                                          // the last scan: { key, kind, code } (see takeDay)
+  // The days the watch listed as waiting that are not here, or are here in another version.
+  function missingDays() {
+    const lacks = [], changed = [];
+    for (const w of store.waiting) {
+      const key = String(w.start);
+      if (!(key in store.days)) { lacks.push(w); continue; }
+      if (!w.mark) continue;                               // the watch did not say which version it has
+      let mine = 0;
+      try { mine = C.markOf(C.coreOf(C.fromBase64(store.days[key]))); } catch (e) { mine = 0; }
+      if (mine !== w.mark) changed.push(w);
+    }
+    const byDate = (a, b) => a.start - b.start;             // oldest first
+    return { lacks: lacks.sort(byDate), changed: changed.sort(byDate) };
+  }
+  function scanBox(list) {
+    const box = $("scanBox");
+    box.textContent = "";
+    const day = got ? list.find((d) => d.key === got.key) : null;
+    if (got && !day) got = null;
+    if (day) {
+      const bar = el("div", "banner gotbar"), row = el("div", "acts-row"), title = dateTitle(day);
+      bar.id = "gotBar"; bar.dataset.kind = got.kind;
+      if (got.kind === "ask") {
+        bar.classList.add("warn");
+        bar.append(el("b", "", `${title} was changed on the watch, and you changed it here too.`), el("span", "", "Which one do you want?"));
+        const take = el("button", "btn small go", "Take the watch's version"), keep = el("button", "btn small", "Keep my changes");
+        take.type = keep.type = "button"; take.id = "takeWatch"; keep.id = "keepMine";
+        // either way the watch's code is what this day is measured against from now on
+        take.addEventListener("click", () => { store.days[got.key] = got.code; delete store.edits[got.key]; got.kind = "updated"; save(); render(); say("ok", `Took the watch's version of ${title}.`); });
+        keep.addEventListener("click", () => { store.days[got.key] = got.code; got.kind = "kept"; save(); render(); say("ok", `Kept your changes to ${title}.`); });
+        row.append(take, keep);
+      } else {
+        const head = { added: `Got ${title}.`, same: `Already have ${title}. Nothing changed.`, updated: `${title} is now as the watch has it.`, kept: `Your changes to ${title} are kept.` }[got.kind];
+        bar.append(el("b", "", head), el("span", "", "Now on the watch: press the top button. That tells it the day is scanned."));
+        const ok = el("button", "btn small", "OK"); ok.type = "button"; ok.id = "gotOk";
+        ok.addEventListener("click", () => { got = null; render(); });
+        row.appendChild(ok);
+      }
+      bar.appendChild(row); box.appendChild(bar);
+    }
+    const miss = missingDays();
+    if (miss.lacks.length || miss.changed.length) {
+      // only when the day began is known: shown on the clock of your newest day
+      const zone = list.length ? list[list.length - 1].zoneMin : -new Date().getTimezoneOffset();
+      const name = (w) => { const d = new Date((w.start + zone * 60) * 1000); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}`; };
+      const names = (l) => l.slice(0, 4).map(name).join(", ") + (l.length > 4 ? ` and ${l.length - 4} more` : "");
+      const bar = el("div", "banner gotbar warn"), row = el("div", "acts-row"), scan = el("button", "btn small go", "Scan the watch"), hide = el("button", "btn small", "Hide");
+      bar.id = "missBar"; scan.type = hide.type = "button"; scan.id = "missScan"; hide.id = "missHide";
+      if (miss.lacks.length) bar.appendChild(el("b", "", (miss.lacks.length === 1 ? "The watch also has a day that is not here: " : `The watch also has ${miss.lacks.length} days that are not here: `) + names(miss.lacks) + (store.waitingMore ? ", and more." : ".")));
+      if (miss.changed.length) bar.appendChild(el("b", "", "Changed on the watch after you scanned: " + names(miss.changed) + "."));
+      bar.appendChild(el("span", "", "On the watch: tap the first screen, then Saved days. Show each of these days and scan it."));
+      scan.addEventListener("click", openScanner);
+      hide.addEventListener("click", () => { store.waiting = []; store.waitingMore = false; save(); render(); });
+      row.append(scan, hide); bar.appendChild(row); box.appendChild(bar);
+    }
+  }
+
   function todayCard(list) {
     const box = $("todayCard");
     box.textContent = "";
     if (ALL) return;                                       // on the one long page the day itself is right below
     if (!list.length) { box.appendChild(el("p", "hint empty", "Your newest day shows up here after the first scan.")); return; }
+    box.appendChild(todoList(list));
     const day = list.find((d) => d.key === todayKey) || list[list.length - 1], out = linesOf(day);
     const card = el("article", "today" + (fresh === day.key ? " fresh" : "")); card.id = "today-" + day.key;
     const head = el("div", "today-head"), jobs = [...new Set(out.rows.map((r) => r.project || "No project"))];
@@ -12214,6 +12364,43 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const row = el("div", "acts-row"); row.append(go2, later); ask.appendChild(row);
       box.appendChild(ask);
     }
+  }
+
+  // ---- Today: what is waiting for you, each with one tap to where it is done ------------
+  function todoList(list) {
+    const wrap = el("section", "todo"), ul = el("ul"), items = [];
+    wrap.id = "todo";
+    wrap.appendChild(el("h2", "label", "To do"));
+    const today = todayIso(), since = dateOf(dayNo(today) - 14).toISOString().slice(0, 10), recent = list.filter((d) => isoDate(d) >= since);
+    // 1. jobs with lines not invoiced
+    const open = allRows(list).filter((r) => r.row.qty > 0 && !store.invoiced[r.key]), jobs = new Set(open.map((r) => r.job));
+    if (jobs.size) {
+      const sum = open.reduce((s, r) => s + (r.amount || 0), 0);
+      items.push([`${jobs.size} ${jobs.size === 1 ? "job" : "jobs"} to invoice` + (sum > 0 ? ` · ${kr(sum)} kr` : ""), () => { jobPage = null; go("jobs"); }]);
+    }
+    // 2. places without a name, in the last two weeks
+    const nameless = recent.map((d) => [d, unnamed(d).length]).filter((x) => x[1] > 0), nPlaces = nameless.reduce((s, x) => s + x[1], 0);
+    if (nPlaces) items.push([`${nPlaces} ${nPlaces === 1 ? "place has" : "places have"} no name`, () => openDay(nameless[nameless.length - 1][0].key)]);
+    // 3. a day that runs past midnight: was the watch left on?
+    for (const d of recent) {
+      const last = d.parts.length ? isoAt(d, d.parts[d.parts.length - 1].to - 1) : isoDate(d);
+      if (!d.summed && last > isoDate(d)) items.push([`${niceIso(isoDate(d))} runs past midnight. Right?`, () => openDay(d.key, true)]);
+    }
+    // 4. weekdays with nothing, since your first day, in the last two weeks
+    const by = tally(list), first = Math.max(dayNo(isoDate(list[0])), dayNo(since)), gaps = [];
+    for (let n = first; n < dayNo(today); n++) { const wd = dateOf(n).getUTCDay(); if (wd >= 1 && wd <= 5 && !by.has(n)) gaps.push(n); }
+    if (gaps.length) {
+      const names = gaps.slice(-3).map((n) => niceIso(dateOf(n).toISOString().slice(0, 10)));
+      items.push([`Nothing on ${names.join(", ")}` + (gaps.length > 3 ? ` and ${gaps.length - 3} more` : ""), () => { const n = gaps[gaps.length - 1]; calMonth = dateOf(n).toISOString().slice(0, 7); calPick = n; setTab("days"); render(); goTo($("calAct")); }]);
+    }
+    for (const [text, act] of items) {
+      const li = el("li"), b = el("button", "todo-row"); b.type = "button";
+      b.append(el("span", "", text), el("span", "go-mark", "›"));
+      b.addEventListener("click", act);
+      li.appendChild(b); ul.appendChild(li);
+    }
+    if (items.length) wrap.appendChild(ul); else wrap.appendChild(el("p", "hint", "Nothing is waiting. All is up to date."));
+    return wrap;
   }
 
   // ---- Days: the month as a calendar ------------------------------------------------
@@ -12458,6 +12645,9 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         [next.a, next.an] = end(aIn.get(), old ? old.a : null);
         [next.b, next.bn] = end(bIn.get(), old ? old.b : null);
         if (carIn.checked === otherCar(next.project)) next.car = carIn.checked ? "own" : "other";      // only when it is not what the job says
+        // the way the watch noted stays with the drive, as long as its times and its two ends are as they were
+        const samePt = (p, q) => (!p && !q) || (!!p && !!q && p.lat === q.lat && p.lon === q.lon);
+        if (old && old.from === from && old.to === to && samePt(next.a, old.a) && samePt(next.b, old.b) && Array.isArray(old.route)) next.route = old.route;
       }
       setParts(day, T.put(parts, next), `${KIND[kind]} ${span} ${f.what === "new" ? "added" : "saved"}.` + (taken >= 60 ? ` It took the place of ${measured(Math.round(taken / 60))} counted before.` : ""));
     });
@@ -12637,7 +12827,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const r = rows.find((x) => x.name === chartJob);
       jr.append(el("p", "who", `${jobName(r.name)}: ${hText(r.total)}`), numsLine(r));
       const go = el("button", "btn small", "Invoice this job"); go.type = "button";
-      go.addEventListener("click", () => { invJob = r.name; unsentOpen.add(r.name); marking = false; setTab("jobs"); invShown = true; render(); goTo($("inv")); });
+      go.addEventListener("click", () => { invJob = r.name; showJob(r.name); marking = false; setTab("jobs"); invShown = true; render(); goTo($("inv")); });
       jr.appendChild(go);
     }
 
@@ -12913,7 +13103,21 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   const isoDate = (day) => isoAt(day, day.start);
   const rowDate = (day, row) => isoAt(day, row.at === undefined ? day.start : row.at);    // a day that runs past midnight has lines on two dates
   let invJob = null, marking = false, invShown = false, renaming = null;
-  const unsentOpen = new Set();   // the jobs folded open in "Not invoiced yet"
+  const unsentOpen = new Set();   // the jobs folded open in "Not invoiced yet" (on the one long page)
+  let jobPage = null;             // the job whose page is open (one screen at a time)
+  const jobIsOpen = (j) => (ALL ? unsentOpen.has(j) : jobPage === j);
+  // Open a job: its own page, with its lines for Fortnox under it.
+  function showJob(j, waiting) {
+    if (ALL) { unsentOpen.add(j); return; }
+    jobPage = j; invJob = j; marking = false; renaming = null;
+    if (waiting !== undefined) $("invOpen").checked = waiting;
+  }
+  function tapJob(j, waiting) {
+    if (ALL) { if (unsentOpen.has(j)) unsentOpen.delete(j); else unsentOpen.add(j); render(); return; }
+    if (jobPage === j) jobPage = null; else showJob(j, waiting);
+    render(); window.scrollTo(0, 0);
+  }
+  $("jobBack").addEventListener("click", () => { jobPage = null; renaming = null; marking = false; render(); window.scrollTo(0, 0); });
 
   // Every invoice row of every day, with its job, article and price.
   function allRows(list) {
@@ -12921,7 +13125,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     for (const day of list) {
       for (const row of linesOf(day).rows) {
         const a = store.articles[ARTKEY[row.kind]] || { art: "", price: "" };
-        const price = num(a.price);
+        const own = (store.jobPrices[row.project || ""] || {})[ARTKEY[row.kind]];      // this job's own price, if it has one
+        const price = num(own || a.price);
         out.push({ day, date: rowDate(day, row), when: day.start, job: row.project || "", row, key: day.key + "|" + (row.project || ""), art: a.art, price, amount: price === null ? null : Math.round(row.qty * price * 100) / 100 });
       }
     }
@@ -12941,6 +13146,10 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     const open = (j) => rows.some((r) => r.job === j && !store.invoiced[r.key]);
     const lastSeen = (j) => Math.max(...rows.filter((r) => r.job === j).map((r) => r.when));
     jobs.sort((a, b) => (open(b) - open(a)) || (lastSeen(b) - lastSeen(a)));
+    if (jobPage !== null && !jobs.includes(jobPage)) jobPage = null;
+    if (jobPage !== null) invJob = jobPage;
+    $("view-jobs").classList.toggle("one-job", jobPage !== null);
+    $("jobBack").hidden = jobPage === null;
     if (invJob === null || !jobs.includes(invJob)) invJob = jobs[0];
     const waiting = jobs.filter(open);
     $("jobsBadge").hidden = waiting.length === 0; $("jobsBadge").textContent = String(waiting.length);
@@ -12972,6 +13181,28 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       wrap.append(lab, el("p", "hint", otherCar(j) ? "Someone else's car: no Framkörning (kilometres) for this job. One drive in your own car? Open the day, Fix the times, tap the drive." : "Untick it if it was someone else's car: then no Framkörning (kilometres) for this job. One drive only? Open the day, Fix the times, tap the drive."));
       return wrap;
     };
+    // "Prices for this job": empty = the normal price.
+    const priceBox = (j) => {
+      const wrap = el("div", "car"), grid = el("div", "prices"), mine = store.jobPrices[j] || {};
+      wrap.appendChild(el("span", "label", "Prices for this job, kr"));
+      for (const [kind, text] of [["work", "Montage, per hour"], ["drive", "Körning, per hour"], ["km", "Framkörning, per km"]]) {
+        const input = el("input"), lab = el("label", "", text), normal = store.articles[kind].price;
+        input.type = "text"; input.inputMode = "decimal"; input.maxLength = 10; input.id = `price-${kind}-${jobs.indexOf(j)}`; lab.htmlFor = input.id;
+        input.value = mine[kind] || ""; input.placeholder = normal ? `normal: ${normal}` : "normal: none";
+        input.addEventListener("change", () => {
+          const v = input.value.trim();
+          if (v && num(v) === null) { input.value = mine[kind] || ""; say("error", "Type the price as a number, like 450 or 5,50."); return; }
+          const set = store.jobPrices[j] || {};
+          if (v) set[kind] = v; else delete set[kind];
+          if (Object.keys(set).length) store.jobPrices[j] = set; else delete store.jobPrices[j];
+          save(); render();
+          say("ok", v ? `${jobName(j)}: ${text.split(",")[0]} is ${v} kr here.` : `${jobName(j)}: ${text.split(",")[0]} has the normal price again.`);
+        });
+        grid.append(lab, input);
+      }
+      wrap.append(grid, el("p", "hint", "Leave a box empty to use the normal price."));
+      return wrap;
+    };
     const renameButton = (j) => { const b = el("button", "btn small", "Rename"); b.type = "button"; b.addEventListener("click", () => { renaming = j; render(); const i = $("retitle-" + jobs.indexOf(j)); if (i) { i.focus(); i.select(); } }); return b; };
     const info = $("invInfo");
     info.textContent = "";
@@ -12988,11 +13219,13 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const hours = counted.filter((r) => r.row.unit === "h").reduce((s, r) => s + r.row.qty, 0), km = counted.filter((r) => r.row.unit === "km").reduce((s, r) => s + r.row.qty, 0);
       const priced = counted.length > 0 && counted.every((r) => r.amount !== null), total = counted.reduce((s, r) => s + (r.amount || 0), 0);
       const dates = [...new Set(mine.map((r) => r.date))];
-      const isOpen = unsentOpen.has(j), box = el("div", "ujob"), head = el("button", "ujob-head");
+      const isOpen = jobIsOpen(j), box = el("div", "ujob" + (isOpen ? " open" : "")), head = el("button", "ujob-head");
       head.type = "button"; head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      const part = (kind) => counted.filter((r) => r.row.kind === kind).reduce((s, r) => s + r.row.qty, 0), otherKm = mine.reduce((s, r) => s + (r.row.kind === "drive" ? r.row.theirs || 0 : 0), 0);
       head.append(el("span", "arrow"), el("span", "name", jobName(j)), el("span", "sum", `${I.comma(hours, 2)} h · ${km} km`),
+        el("span", "split", `work ${hText(part("work"))} · drive ${hText(part("drive"))}` + (otherKm > 0 ? ` · ${otherKm} km in other cars` : "")),
         el("span", "more", (dates.length === 1 ? nice(dates[0]) : `${dates.length} days, ${nice(dates[0])} to ${nice(dates[dates.length - 1])}`) + (priced ? ` · ${money(total).replace(/ /g, "\u00a0")}\u00a0kr excl. moms` : "")));
-      head.addEventListener("click", () => { if (unsentOpen.has(j)) unsentOpen.delete(j); else unsentOpen.add(j); render(); });
+      head.addEventListener("click", () => tapJob(j, true));
       box.appendChild(head);
       if (isOpen) {
         const body = el("div", "ujob-body");
@@ -13019,7 +13252,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
           if (!armed) { armed = true; mark.textContent = "Yes, mark as invoiced"; mark.classList.add("danger"); return; }
           const now = new Date(), today = pad(now.getDate()) + "/" + pad(now.getMonth() + 1);
           for (const r of mine) store.invoiced[r.key] = today;
-          unsentOpen.delete(j); save(); render();
+          unsentOpen.delete(j); if (jobPage === j) jobPage = null; save(); render();
           say("ok", `${jobName(j)} marked as invoiced. It is now under Invoiced.`);
         });
         acts2.appendChild(mark);
@@ -13027,6 +13260,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         body.appendChild(acts2);
         if (renaming === j && j) body.appendChild(renameForm(j));
         body.appendChild(carSwitch(j));
+        body.appendChild(priceBox(j));
         box.appendChild(body);
       }
       ubox.appendChild(box);
@@ -13040,11 +13274,11 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const hours = counted.filter((r) => r.row.unit === "h").reduce((s, r) => s + r.row.qty, 0), km = counted.filter((r) => r.row.unit === "km").reduce((s, r) => s + r.row.qty, 0);
       const priced = counted.length > 0 && counted.every((r) => r.amount !== null), total = counted.reduce((s, r) => s + (r.amount || 0), 0);
       const dates = [...new Set(mine.map((r) => r.date))], when = store.invoiced[mine[mine.length - 1].key];
-      const isOpen = unsentOpen.has(j), box = el("div", "ujob sent"), head = el("button", "ujob-head");
+      const isOpen = jobIsOpen(j), box = el("div", "ujob sent" + (isOpen ? " open" : "")), head = el("button", "ujob-head");
       head.type = "button"; head.setAttribute("aria-expanded", isOpen ? "true" : "false");
       head.append(el("span", "arrow"), el("span", "name", jobName(j)), el("span", "sum", `${I.comma(hours, 2)} h · ${km} km`),
         el("span", "more", `Invoiced ${when} · ` + (dates.length === 1 ? nice(dates[0]) : `${dates.length} days, ${nice(dates[0])} to ${nice(dates[dates.length - 1])}`) + (priced ? ` · ${money(total).replace(/ /g, "\u00a0")}\u00a0kr excl. moms` : "")));
-      head.addEventListener("click", () => { if (unsentOpen.has(j)) unsentOpen.delete(j); else unsentOpen.add(j); render(); });
+      head.addEventListener("click", () => tapJob(j, false));
       box.appendChild(head);
       if (isOpen) {
         const body = el("div", "ujob-body"), acts = el("div", "acts"), show = el("button", "btn small", "Show the lines"); show.type = "button";
@@ -13054,6 +13288,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         body.append(acts, el("p", "hint", "Invoiced by mistake? Show the lines, then Mark as not invoiced."));
         if (renaming === j && j) body.appendChild(renameForm(j));
         body.appendChild(carSwitch(j));
+        body.appendChild(priceBox(j));
         box.appendChild(body);
       }
       sbox.appendChild(box);
@@ -13136,6 +13371,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     if (invJob === from) invJob = to;
     if (chartJob === from) chartJob = to;
     if (unsentOpen.delete(from)) unsentOpen.add(to);
+    if (jobPage === from) jobPage = to;
+    if (store.jobPrices[from]) { if (!merged) store.jobPrices[to] = store.jobPrices[from]; delete store.jobPrices[from]; }       // its own prices go with the job
     renaming = null; save(); render();
     say("ok", merged ? `${from} is now part of ${to}.` : `Renamed ${from} to ${to}, on every day and line.`);
   }
@@ -13144,7 +13381,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   let moneyPeriod = "month";
   const kr = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   function renderMoney(list) {
-    const rows = allRows(list).filter((r) => r.row.qty > 0);
+    const every = allRows(list), rows = every.filter((r) => r.row.qty > 0);
     $("money").hidden = rows.length === 0;
     $("statsEmpty").hidden = rows.length > 0 || list.length > 0;
     if (!rows.length) return;
@@ -13163,7 +13400,11 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     const earned = sum(priced, (r) => r.amount), done = sum(priced.filter((r) => store.invoiced[r.key]), (r) => r.amount);
     const tiles = $("moneyTiles");
     tiles.textContent = "";
-    for (const [k, v, u] of [["Work", I.comma(qty("work"), 2), "hours"], ["Drive", I.comma(qty("drive"), 2), "hours"], ["Driven", String(qty("km")), Object.keys(store.otherCar).length ? "km in my own car" : "km"],
+    // driven in someone else's car: counted here, never invoiced (every drive, also one too short to give an invoice line)
+    const others = every.filter((r) => r.row.kind === "drive" && r.row.theirs > 0 && r.date.startsWith(PERIODS.find((x) => x[0] === moneyPeriod)[2]));
+    const otherKm = sum(others, (r) => r.row.theirs);
+    for (const [k, v, u] of [["Work", I.comma(qty("work"), 2), "hours"], ["Drive", I.comma(qty("drive"), 2), "hours"], ["Driven", String(qty("km")), otherKm > 0 || Object.keys(store.otherCar).length ? "km in my own car" : "km"],
+      ...(otherKm > 0 ? [["Other cars", String(otherKm), "km, not invoiced"]] : []),
       ["Earned", anyPrice ? kr(earned) : "–", "kr excl. moms"], ["Invoiced", anyPrice ? kr(done) : "–", "kr"], ["Not invoiced yet", anyPrice ? kr(earned - done) : "–", "kr"]]) {
       const tile = el("div", "tile"); tile.append(el("span", "k", k), el("span", "v", v), el("span", "u", u)); tiles.appendChild(tile);
     }
@@ -13188,7 +13429,17 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       : `${bare} ${bare === 1 ? "line has" : "lines have"} no price, so ${bare === 1 ? "it is" : "they are"} not in the money. Prices are under Jobs, at the bottom.`;
     // per job: the longest bar is the job that brought in the most (or took the most hours, without prices)
     const jobs = new Map();
-    for (const r of mine) { const j = jobs.get(r.job) || { name: r.job, hours: 0, km: 0, kr: 0 }; if (r.row.unit === "h") j.hours += r.row.qty; if (r.row.unit === "km") j.km += r.row.qty; j.kr += r.amount || 0; jobs.set(r.job, j); }
+    for (const r of mine) {
+      const j = jobs.get(r.job) || { name: r.job, hours: 0, work: 0, drive: 0, km: 0, other: 0, kr: 0 };
+      if (r.row.unit === "h") j.hours += r.row.qty;
+      if (r.row.kind === "work") j.work += r.row.qty;
+      if (r.row.kind === "drive") j.drive += r.row.qty;
+      if (r.row.unit === "km") j.km += r.row.qty;
+      j.kr += r.amount || 0; jobs.set(r.job, j);
+    }
+    for (const r of others) { const j = jobs.get(r.job); if (j) j.other += r.row.theirs; }
+    // one paid total per job (work and driving together), and under it what it is made of
+    const split = (j) => `work ${hText(j.work)} · drive ${hText(j.drive)} · ${j.km} km` + (j.other > 0 ? ` · ${j.other} km in other cars` : "");
     const size = (j) => (anyPrice ? j.kr : j.hours), list2 = [...jobs.values()].sort((a, b) => size(b) - size(a)), most = Math.max(...list2.map(size), 0.01);
     const jb = $("moneyJobs");
     jb.textContent = "";
@@ -13198,8 +13449,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const b = el("button", "job-row"); b.type = "button";
       b.setAttribute("aria-label", `${jobName(j.name)}: ${hText(j.hours)}, ${j.km} km` + (anyPrice ? `, ${kr(j.kr)} kr` : "") + ". Open the job.");
       const track = el("span", "track"), seg = el("i", "m"); seg.style.width = (size(j) / most) * 100 + "%"; track.appendChild(seg);
-      b.append(el("span", "job-name", jobName(j.name)), el("span", "job-val", anyPrice ? `${kr(j.kr)} kr · ${hText(j.hours)}` : `${hText(j.hours)} · ${j.km} km`), track);
-      b.addEventListener("click", () => { invJob = j.name; unsentOpen.add(j.name); go("jobs"); });
+      b.append(el("span", "job-name", jobName(j.name)), el("span", "job-val", anyPrice ? `${kr(j.kr)} kr · ${hText(j.hours)}` : `${hText(j.hours)} · ${j.km} km`), el("span", "job-split", split(j)), track);
+      b.addEventListener("click", () => { invJob = j.name; showJob(j.name); go("jobs"); });
       jb.appendChild(b);
     }
   }
@@ -13309,6 +13560,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     for (const [k, v] of Object.entries(o.notes || {})) if (typeof v === "string" && v && !store.notes[k]) store.notes[k] = v.slice(0, 500);
     takeRenames(o.renames);
     takeCars(o.otherCar);
+    takePrices(o.jobPrices);
     if (o.articles && typeof o.articles === "object") for (const kind of ["drive", "km", "work"]) {
       const a = o.articles[kind], mine = store.articles[kind];
       if (a && typeof a === "object") { if (!mine.art && a.art) mine.art = String(a.art).slice(0, 12); if (!mine.price && a.price) mine.price = String(a.price).slice(0, 10); }
@@ -13342,6 +13594,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     const holder = $("days");
     holder.textContent = "";
     for (const d of shown.slice().reverse()) holder.appendChild(dayBlock(d));      // newest on top
+    scanBox(list);
     todayCard(list);
     renderMoney(list);
     const anyOpen = shown.some((d) => openDays.has(d.key));
@@ -13361,18 +13614,32 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     for (const [id, kind, field] of [["artDrive", "drive", "art"], ["priceDrive", "drive", "price"], ["artKm", "km", "art"], ["priceKm", "km", "price"], ["artWork", "work", "art"], ["priceWork", "work", "price"]]) {
       if (document.activeElement !== $(id)) $(id).value = store.articles[kind][field];
     }
-    $("placesBox").hidden = store.places.length === 0;
+    $("placesBox").hidden = ALL && store.places.length === 0;
+    $("placesEmpty").hidden = store.places.length > 0;
     $("placesTitle").textContent = `Places (${store.places.length})`;
+    // which jobs drove to or from each place, and how often
+    const used = new Map();
+    for (const d of list) for (const part of d.parts) {
+      if (part.kind !== "drive") continue;
+      for (const point of [part.a, part.b]) {
+        const at = point ? I.findPlace(store.places, point) : null;
+        if (!at) continue;
+        const u = used.get(at) || { jobs: new Set(), n: 0 }; u.n++; u.jobs.add(jobName(part.project)); used.set(at, u);
+      }
+    }
     const pl = $("placeList");
     pl.textContent = "";
     store.places.forEach((p, i) => {
-      const li = el("li"), input = el("input");
+      const li = el("li"), input = el("input"), u = used.get(p);
       input.type = "text"; input.id = "place-called-" + i; input.value = p.name; input.maxLength = 40; input.setAttribute("aria-label", "Place " + (i + 1));
-      input.addEventListener("change", () => { const v = input.value.trim(); if (v) { p.name = v.slice(0, 40); save(); render(); say("ok", "Renamed to " + p.name + "."); } else input.value = p.name; });
-      const map = el("a", "", "Map"); map.href = `https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${p.lat},${p.lon}`; map.target = "_blank"; map.rel = "noopener";
-      const rm = el("button", "btn small danger", "Forget"); rm.type = "button";
-      rm.addEventListener("click", () => { store.places.splice(i, 1); save(); render(); say("ok", "Forgot the place " + p.name + "."); });
-      li.append(input, map, rm);
+      const keep = () => { const v = input.value.trim(); if (v && v !== p.name) { p.name = v.slice(0, 40); save(); render(); say("ok", "The place is now called " + p.name + "."); } else input.value = p.name; };
+      input.addEventListener("change", keep);
+      const ok = el("button", "btn small", "Save"); ok.type = "button"; ok.addEventListener("click", keep);
+      const rm = twice("Delete", "Yes, delete", () => { store.places.splice(store.places.indexOf(p), 1); save(); render(); say("ok", "Deleted the place " + p.name + ". Drives there show a ? again."); });
+      const map = el("a", "", "Apple Maps"); map.href = `https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${p.lat},${p.lon}`; map.target = "_blank"; map.rel = "noopener";
+      const line = el("span", "used");
+      line.append(u ? `${u.n} ${u.n === 1 ? "drive" : "drives"} began or ended here · ${[...u.jobs].join(", ")} · ` : "No drive has been here yet · ", map);
+      li.append(input, ok, rm, line);
       pl.appendChild(li);
     });
     for (const r of document.querySelectorAll('input[name="round"]')) r.checked = Number(r.value) === store.roundMin;
@@ -13417,14 +13684,26 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     } finally { busy = false; }
   }
   // A code that was read, from the camera or from a photo: keep the day and show it.
+  // A code was read. Four things can be true of its day:
+  //   added    it was not here yet
+  //   same     it is here already, exactly so: nothing is touched
+  //   updated  it is here in an older version, and you changed nothing by hand: the watch's version is taken
+  //   ask      it is here in an older version that you changed by hand: you choose (see scanBox)
   function takeDay(bytes) {
-    const day = C.unpackDay(bytes), key = String(day.start), had = key in store.days;
-    store.days[key] = C.toBase64(bytes);
+    const day = C.unpackDay(bytes), key = String(day.start), had = key in store.days, code = C.toBase64(C.coreOf(bytes));
+    // the days the watch says still wait there (watch version 13; an older watch sends none)
+    store.waiting = day.waiting.map((w) => ({ start: w.start, mark: w.mark })); store.waitingMore = day.moreWaiting && store.waiting.length > 0;
+    let same = false;
+    if (had) { try { same = C.sameDay(C.fromBase64(store.days[key]), bytes); } catch (e) { same = false; } }
+    const kind = !had ? "added" : same ? "same" : store.edits[key] ? "ask" : "updated";
+    if (kind === "added" || kind === "updated") store.days[key] = code;      // the day alone: without the watch's list of waiting days
+    got = { key, kind, code };
     fresh = key; todayKey = key; removing = null; openDays.add(key);
     calMonth = isoDate(day).slice(0, 7); calPick = null;
     setTab("today"); save(); render();
-    say("ok", (had ? "Read again: " : "Added ") + dateTitle(day) + ".");
-    const block = ALL ? $("day-" + key) : $("today-" + key);
+    const title = dateTitle(day);
+    say("ok", kind === "added" ? `Added ${title}.` : kind === "same" ? `Already have ${title}. Nothing changed.` : kind === "updated" ? `Updated ${title}: the watch had a newer version.` : `${title} was changed on the watch. Choose which one to keep.`);
+    const block = ALL ? $("day-" + key) : $("gotBar") || $("today-" + key);
     if (block && block.scrollIntoView) block.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     setTimeout(() => { if (fresh === key) { fresh = null; for (const id of ["day-" + key, "today-" + key]) { const b = $(id); if (b) b.classList.remove("fresh"); } } }, 4000);
   }
@@ -13496,7 +13775,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   $("copyAll").addEventListener("click", () => copy(days().map((d) => I.asText(linesOf(d).rows)).filter(Boolean).join("\n"), () => flash($("copyAll"), "Copied")));
 
   // ---- which version this is, and getting the next one --------------------------------
-  const APP = "11", BUILT = "26 Nov 2026";
+  const APP = "13", BUILT = "2 Dec 2026";
   $("aboutText").textContent = `WorkTrack Days, app ${APP}` + (BUILT.startsWith("__") ? "." : `, made ${BUILT}.`);
   $("updateNow").addEventListener("click", () => location.reload());
   $("updateCheck").hidden = true;
