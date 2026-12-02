@@ -415,6 +415,25 @@
   .gotbar b { font-weight: 700; overflow-wrap: anywhere; }
   .gotbar.warn { border-color: var(--pause); }
   .gotbar .btn { min-height: 44px; }
+  /* To do: a row, and next to it the button that says "it is right" */
+  .todo li { display: flex; align-items: stretch; gap: 8px; }
+  .todo li .todo-row { flex: 1; min-width: 0; }
+  .todo li .todo-ok { flex: none; min-width: 52px; }
+  .tip { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--ink-soft); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  /* Trängselskatt in a day */
+  .toll { margin-top: 14px; }
+  .toll h3 { margin: 0 0 6px; }
+  .toll ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .toll li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .toll li.off { opacity: 0.55; text-decoration: line-through; }
+  .toll li b { font-variant-numeric: tabular-nums; }
+  .toll li .kr { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .toll li small { color: var(--ink-soft); flex-basis: 100%; }
+  .toll-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; margin-top: 8px; }
+  .toll-form select, .toll-form input, .toll-form .btn { min-height: 44px; width: 100%; }
+  .toll-form .wide { grid-column: 1 / -1; }
+  .toll-icon span { display: block; padding: 1px 5px; border-radius: 8px; background: var(--pause); color: #fff; font: 600 11px var(--font-text); white-space: nowrap; transform: translate(-50%, -50%); width: max-content; }
+  #placesFold > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
   .job-row .job-split, .ujob-head .split { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
   .job-row .job-split { grid-column: 1 / -1; }
   .ujob-head .split { grid-column: 2 / -1; }
@@ -567,6 +586,7 @@
       <span class="what">Körning, per hour</span><input type="text" id="artDrive" inputmode="numeric" maxlength="12" aria-label="Article for Körning"><input type="text" id="priceDrive" inputmode="decimal" maxlength="10" aria-label="Price per hour for Körning">
       <span class="what">Framkörning, per km</span><input type="text" id="artKm" inputmode="numeric" maxlength="12" aria-label="Article for Framkörning"><input type="text" id="priceKm" inputmode="decimal" maxlength="10" aria-label="Price per km for Framkörning">
       <span class="what">Montage, per hour</span><input type="text" id="artWork" inputmode="numeric" maxlength="12" aria-label="Article for Montage"><input type="text" id="priceWork" inputmode="decimal" maxlength="10" aria-label="Price per hour for Montage">
+      <span class="what">Trängselskatt</span><input type="text" id="artToll" inputmode="numeric" maxlength="12" aria-label="Article for Trängselskatt"><span class="hint">as passed</span>
     </div>
   </details>
   </section>
@@ -668,6 +688,14 @@
   <!-- SETTINGS -->
   <section class="view" id="view-more">
   <fieldset class="seg">
+    <legend>Looks</legend>
+    <div class="seg-row">
+      <label><input class="sr" type="radio" name="theme" id="themeAuto" value="auto"><span>As the phone</span></label>
+      <label><input class="sr" type="radio" name="theme" id="themeLight" value="light"><span>Light</span></label>
+      <label><input class="sr" type="radio" name="theme" id="themeDark" value="dark"><span>Dark</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="seg">
     <legend>Round the times to</legend>
     <div class="seg-row">
       <label><input class="sr" type="radio" name="round" id="round30" value="30"><span>30 min</span></label>
@@ -680,7 +708,10 @@
     <h2 id="placesTitle">Places</h2>
     <p class="hint">A drive that starts or ends within 800 m of a place gets its name.</p>
     <p class="hint" id="placesEmpty" hidden>No places yet. A place is saved when you say what a spot is called, on Today or on the map.</p>
-    <ul class="place-list" id="placeList"></ul>
+    <details id="placesFold">
+      <summary id="placesSum">Show the places</summary>
+      <ul class="place-list" id="placeList"></ul>
+    </details>
   </section>
 
   <section class="inv" id="all" hidden>
@@ -11810,6 +11841,214 @@ const WorkTrackTimeline = (() => {
 })();
 if (typeof module === "object" && module.exports) module.exports = WorkTrackTimeline;
 
+// Trängselskatt in Stockholm: when it is taken out, how much, and where a drive passed.
+//
+// The amounts, the seasons, the free days and the most per day are Transportstyrelsen's
+// (read 2 December 2026). They can change: see AMOUNTS, CAP and freeDay below.
+//
+// Where the passages are is another matter. The watch does not know the control points.
+// What is worked out here is where a drive crossed the EDGE of the inner city, from the
+// points the watch noted on the way. The edge is drawn by hand, through the water
+// around the inner city, and it is only about right. So every passage found here is a
+// SUGGESTION: the page shows it as one, and it can be taken away or added by hand.
+const WorkTrackToll = (() => {
+  "use strict";
+
+  // ---- the amounts ---------------------------------------------------------------
+  // [from minute of the day, city high season, city low season, Essingeleden high, Essingeleden low]
+  const AMOUNTS = [
+    [6 * 60, 15, 15, 15, 15], [6 * 60 + 30, 30, 25, 27, 22], [7 * 60, 45, 35, 40, 30], [8 * 60 + 30, 30, 25, 27, 22],
+    [9 * 60, 20, 15, 20, 15], [9 * 60 + 30, 11, 11, 11, 11], [15 * 60, 20, 15, 20, 15], [15 * 60 + 30, 30, 25, 27, 22],
+    [16 * 60, 45, 35, 40, 30], [17 * 60 + 30, 30, 25, 27, 22], [18 * 60, 20, 15, 20, 15], [18 * 60 + 30, 0, 0, 0, 0],
+  ];
+  const CAP = { high: 135, low: 105 };      // the most for one car on one day
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const utc = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
+  // Easter Sunday (the Gregorian reckoning), as [month, day]
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return [month, day];
+  }
+  const shift = (date, days) => new Date(date.getTime() + days * 86400000);
+  const iso = (date) => date.getUTCFullYear() + "-" + pad(date.getUTCMonth() + 1) + "-" + pad(date.getUTCDate());
+  // Midsummer's Eve: the Friday between 19 and 25 June
+  function midsummerEve(y) { for (let d = 19; d <= 25; d++) if (utc(y, 6, d).getUTCDay() === 5) return utc(y, 6, d); return utc(y, 6, 19); }
+
+  // Is this date ("2026-11-27") free of trängselskatt, and why? Otherwise null.
+  function freeDay(date) {
+    const [y, m, d] = date.split("-").map(Number), day = utc(y, m, d), wd = day.getUTCDay();
+    if (wd === 6) return "Saturday";
+    if (wd === 0) return "Sunday";
+    const [em, ed] = easter(y), sunday = utc(y, em, ed);
+    const named = {
+      [iso(utc(y, 1, 1))]: "New Year's Day", [iso(utc(y, 1, 5))]: "Twelfth Night", [iso(utc(y, 1, 6))]: "Epiphany",
+      [iso(shift(sunday, -2))]: "Good Friday", [iso(shift(sunday, 1))]: "Easter Monday", [iso(utc(y, 5, 1))]: "1 May",
+      [iso(shift(sunday, 39))]: "Ascension Day", [iso(utc(y, 6, 6))]: "the National Day", [iso(midsummerEve(y))]: "Midsummer's Eve",
+      [iso(utc(y, 12, 24))]: "Christmas Eve", [iso(utc(y, 12, 25))]: "Christmas Day", [iso(utc(y, 12, 26))]: "Boxing Day", [iso(utc(y, 12, 31))]: "New Year's Eve",
+    };
+    if (named[date]) return named[date];
+    if (m === 7) {
+      // July is free, but for its first five weekdays
+      let seen = 0;
+      for (let k = 1; k <= d; k++) { const w = utc(y, 7, k).getUTCDay(); if (w >= 1 && w <= 5) seen++; }
+      if (seen > 5) return "July";
+    }
+    return null;
+  }
+  // High season: 1 March to the day before Midsummer's Eve, and 15 August to 30 November.
+  function highSeason(date) {
+    const [y] = date.split("-").map(Number);
+    return (date >= `${y}-03-01` && date < iso(midsummerEve(y))) || (date >= `${y}-08-15` && date <= `${y}-11-30`);
+  }
+  // What one passage costs: kind "city" or "essinge", on a date, at a minute of the day. 0 when free.
+  function amount(kind, date, minute) {
+    if (freeDay(date)) return 0;
+    let row = null;
+    for (const r of AMOUNTS) if (minute >= r[0]) row = r;
+    if (!row) return 0;
+    const high = highSeason(date);
+    return kind === "essinge" ? (high ? row[3] : row[4]) : (high ? row[1] : row[2]);
+  }
+  const capOf = (date) => (highSeason(date) ? CAP.high : CAP.low);
+
+  // ---- the place -----------------------------------------------------------------
+  // The edge of the inner city, clockwise from the north-west. Drawn through the water
+  // where there is water; on land (north side) a little inside the real edge, so that
+  // the roads that pass outside it (E4, Roslagsvägen, Norra länken) are not counted.
+  const ZONE = [
+    [59.3440, 18.0030], [59.3419, 18.0135], [59.3402, 18.0225], [59.3418, 18.0300], [59.3452, 18.0315], [59.3485, 18.0370],
+    [59.3487, 18.0450], [59.3485, 18.0560], [59.3486, 18.0625], [59.3465, 18.0850], [59.3440, 18.1000], [59.3400, 18.1130],
+    [59.3340, 18.1500], [59.3300, 18.1650], [59.3200, 18.1650], [59.3187, 18.1350], [59.3175, 18.1080], [59.3140, 18.1040],
+    [59.3090, 18.1040], [59.3047, 18.0900], [59.3041, 18.0770], [59.3050, 18.0640], [59.3075, 18.0480], [59.3105, 18.0340],
+    [59.3127, 18.0290], [59.3148, 18.0200], [59.3185, 18.0080], [59.3163, 17.9950], [59.3165, 17.9800], [59.3215, 17.9740],
+    [59.3300, 17.9905], [59.3375, 17.9940],
+  ];
+  // The control points, by Transportstyrelsen's numbers and names. The spots are about right
+  // (they are only used to give a passage its name, and to show it on the map).
+  const STATIONS = [
+    { no: 1, name: "Danvikstull", lat: 59.3140, lon: 18.1035 }, { no: 2, name: "Skansbron", lat: 59.3040, lon: 18.0795 },
+    { no: 3, name: "Skanstullsbron", lat: 59.3047, lon: 18.0768 }, { no: 4, name: "Johanneshovsbron", lat: 59.3043, lon: 18.0745 },
+    { no: 5, name: "Liljeholmsbron", lat: 59.3127, lon: 18.0290 }, { no: 6, name: "Stora Essingen", lat: 59.3185, lon: 17.9960 },
+    { no: 7, name: "Lilla Essingen", lat: 59.3245, lon: 18.0035 }, { no: 8, name: "Fredhäll/Drottningholmsvägen", lat: 59.3310, lon: 17.9990 },
+    { no: 9, name: "Kristineberg", lat: 59.3385, lon: 18.0060 }, { no: 10, name: "Ekelundsbron", lat: 59.3418, lon: 18.0135 },
+    { no: 11, name: "Klarastrandsleden", lat: 59.3415, lon: 18.0290 }, { no: 12, name: "Tomtebodavägen", lat: 59.3460, lon: 18.0320 },
+    { no: 14, name: "Norrtull", lat: 59.3500, lon: 18.0445 }, { no: 21, name: "Ekhagen", lat: 59.3712, lon: 18.0560 },
+    { no: 22, name: "Frescati", lat: 59.3670, lon: 18.0550 }, { no: 23, name: "Universitetet", lat: 59.3640, lon: 18.0545 },
+    { no: 24, name: "Roslagstull", lat: 59.3495, lon: 18.0600 }, { no: 25, name: "Värtan", lat: 59.3480, lon: 18.1010 },
+    { no: 26, name: "Ropsten", lat: 59.3573, lon: 18.1020 }, { no: 27, name: "Hagastaden", lat: 59.3490, lon: 18.0370 },
+  ];
+  const BOX = [Math.min(...ZONE.map((z) => z[0])), Math.max(...ZONE.map((z) => z[0])), Math.min(...ZONE.map((z) => z[1])), Math.max(...ZONE.map((z) => z[1]))];
+  const ESSINGE = { name: "Essingeleden", lat: 59.3320, lon: 18.0035 };
+  // Essingeleden runs through the inner city without being part of it. A drive that comes in at one
+  // of these three spots and goes out at another one, soon after, drove Essingeleden: one passage there.
+  const GATES = [{ lat: 59.3170, lon: 17.9975 }, { lat: 59.3425, lon: 18.0080 }, { lat: 59.3300, lon: 17.9905 }];
+  const GATE_NEAR = 700, THROUGH_MAX = 30 * 60, STEP = 60, SHORT = 300;
+
+  const metres = (a, b) => {
+    const k = Math.PI / 180, x = (b.lon - a.lon) * k * Math.cos(((a.lat + b.lat) / 2) * k), y = (b.lat - a.lat) * k;
+    return Math.sqrt(x * x + y * y) * 6371000;
+  };
+  function inside(p) {
+    let hit = false;
+    for (let i = 0, j = ZONE.length - 1; i < ZONE.length; j = i++) {
+      const [yi, xi] = ZONE[i], [yj, xj] = ZONE[j];
+      if ((yi > p.lat) !== (yj > p.lat) && p.lon < ((xj - xi) * (p.lat - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  }
+  function nearest(p) {
+    let best = STATIONS[0], d = Infinity;
+    for (const s of STATIONS) { const m = metres(p, s); if (m < d) { d = m; best = s; } }
+    return best;
+  }
+  const gateOf = (p) => GATES.findIndex((g) => metres(p, g) <= GATE_NEAR);
+
+  // The way of one drive as points with a time: its start, what the watch noted on the way, its end.
+  // A point without a time gets one from how far along the way it is.
+  function wayOf(part) {
+    const raw = [];
+    if (part.a) raw.push({ lat: part.a.lat, lon: part.a.lon, at: part.from });
+    for (const q of part.route || []) raw.push({ lat: q.lat, lon: q.lon, at: q.at > 0 ? q.at : null });
+    if (part.b) raw.push({ lat: part.b.lat, lon: part.b.lon, at: part.to });
+    if (raw.length < 2) return [];
+    if (raw[0].at === null) raw[0].at = part.from;
+    if (raw[raw.length - 1].at === null) raw[raw.length - 1].at = part.to;
+    // times never run backwards, and stay inside the drive
+    let last = part.from;
+    for (const p of raw) { if (p.at !== null) { p.at = Math.min(part.to, Math.max(last, p.at)); last = p.at; } }
+    for (let i = 0; i < raw.length; i++) {
+      if (raw[i].at !== null) continue;
+      let j = i; while (raw[j].at === null) j++;
+      let whole = 0; for (let k = i; k <= j; k++) whole += metres(raw[k - 1], raw[k]);
+      let done = 0;
+      for (let k = i; k < j; k++) { done += metres(raw[k - 1], raw[k]); raw[k].at = Math.round(raw[i - 1].at + (raw[j].at - raw[i - 1].at) * (whole > 0 ? done / whole : 0)); }
+      i = j;
+    }
+    return raw;
+  }
+
+  // Where one drive crossed the edge of the inner city: [{ at, lat, lon, kind, name, no }], in order.
+  function crossings(part) {
+    const way = wayOf(part);
+    if (way.length < 2) return [];
+    // a drive that never comes near Stockholm's inner city is done at once
+    if (way.every((p) => p.lat < BOX[0]) || way.every((p) => p.lat > BOX[1]) || way.every((p) => p.lon < BOX[2]) || way.every((p) => p.lon > BOX[3])) return [];
+    // the way in small steps: is each step inside?
+    const steps = [];
+    let far = 0;
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1], b = way[i], len = metres(a, b), n = Math.max(1, Math.ceil(len / STEP));
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+        const f = k / n, p = { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, at: a.at + (b.at - a.at) * f, far: far + len * f };
+        p.in = inside(p); steps.push(p);
+      }
+      far += len;
+    }
+    // runs of steps on one side; a run shorter than 300 m in the middle is the way touching the edge, not a passage
+    let runs = [];
+    for (const p of steps) { const r = runs[runs.length - 1]; if (r && r.in === p.in) r.to = p; else runs.push({ in: p.in, from: p, to: p }); }
+    for (let changed = true; changed;) {
+      changed = false;
+      for (let i = 1; i < runs.length - 1; i++) {
+        if (runs[i].to.far - runs[i].from.far < SHORT) { runs[i - 1].to = runs[i + 1].to; runs.splice(i, 2); changed = true; break; }
+      }
+    }
+    const cuts = [];
+    for (let i = 1; i < runs.length; i++) { const p = runs[i].from; cuts.push({ at: Math.round(p.at), lat: p.lat, lon: p.lon, into: runs[i].in }); }
+    // in at one end of Essingeleden and out at another, soon after: one passage on Essingeleden
+    const out = [];
+    for (let i = 0; i < cuts.length; i++) {
+      const c = cuts[i], next = cuts[i + 1];
+      if (c.into && next && !next.into && next.at - c.at <= THROUGH_MAX && gateOf(c) >= 0 && gateOf(next) >= 0 && gateOf(c) !== gateOf(next)) {
+        out.push({ at: Math.round((c.at + next.at) / 2), lat: ESSINGE.lat, lon: ESSINGE.lon, kind: "essinge", name: ESSINGE.name, no: 0 });
+        i++;
+        continue;
+      }
+      const s = nearest(c);
+      out.push({ at: c.at, lat: c.lat, lon: c.lon, kind: "city", name: s.name, no: s.no });
+    }
+    return out;
+  }
+
+  // What a list of passages costs. Each passage: { at (seconds), kind }. zoneMin = the day's clock.
+  // Gives each passage its date, clock and amount (the day's maximum taken into account), in order of time.
+  function priced(passages, zoneMin) {
+    const sums = new Map();
+    return passages.slice().sort((a, b) => a.at - b.at).map((p) => {
+      const d = new Date((p.at + zoneMin * 60) * 1000), date = iso(d), minute = d.getUTCHours() * 60 + d.getUTCMinutes();
+      const full = amount(p.kind, date, minute), before = sums.get(date) || 0, kr = Math.max(0, Math.min(full, capOf(date) - before));
+      sums.set(date, before + kr);
+      return Object.assign({}, p, { date, clock: pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()), full, kr, capped: kr < full, free: freeDay(date) });
+    });
+  }
+
+  return { crossings, priced, amount, freeDay, highSeason, capOf, inside, nearest, wayOf, STATIONS, ESSINGE, ZONE, CAP };
+})();
+if (typeof module === "object" && module.exports) module.exports = WorkTrackToll;
+
 // WorkTrack: find and read the code in a photo.
 // The watch may be anywhere in the picture and any size, so the picture is
 // searched in several passes, from quick to thorough.
@@ -11868,14 +12107,14 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
 (() => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const I = WorkTrackInvoice, C = WorkTrackCode, T = WorkTrackTimeline;
+  const I = WorkTrackInvoice, C = WorkTrackCode, T = WorkTrackTimeline, Toll = WorkTrackToll;
   const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const pad = (n) => String(n).padStart(2, "0");
 
   // ---- what is kept on the phone ---------------------------------------
   const KEY = "worktrack-days-1";
   const store = { days: {}, places: [], roundMin: 30,     // days: start time -> the code's bytes as text
-    articles: { drive: { art: "", price: "" }, km: { art: "5", price: "5" }, work: { art: "", price: "" } },
+    articles: { drive: { art: "", price: "" }, km: { art: "5", price: "5" }, work: { art: "", price: "" }, toll: { art: "", price: "" } },
     invoiced: {},                                          // "day start|job" -> date it was invoiced
     extras: [],                                            // lines added by hand: { id, job, date, text, qty, unit, price }
     notes: {},                                             // day start -> what you wrote about that day
@@ -11883,6 +12122,9 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     renames: {},                                           // the job's name on the watch -> the name you gave it here
     jobPrices: {},                                         // job -> { work, drive, km }: a price of its own, where it differs from the normal one
     otherCar: {},                                          // jobs driven in someone else's car: their kilometres are not invoiced
+    toll: {},                                               // Trängselskatt, per day: { off: [passages taken away], add: [passages added by hand], ok: checked by you }
+    todoOk: {},                                             // To do items you said are right, so they are not asked again
+    theme: "auto",                                          // looks: as the phone, light or dark
     waiting: [], waitingMore: false,                        // the days the watch said still wait there, at the last scan (watch version 13)
     backupAt: 0, backupAsk: 0 };                           // when a backup file was last saved, and when "Later" was last tapped
   let kept = true;                                         // false if the browser will not keep anything
@@ -11895,7 +12137,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         if ([30, 15, 1].includes(o.roundMin)) store.roundMin = o.roundMin;
         if (o.articles && typeof o.articles === "object") for (const k of ["drive", "km", "work"]) {
           const a = o.articles[k];
-          if (a && typeof a === "object") store.articles[k] = { art: String(a.art || "").slice(0, 12), price: String(a.price || "").slice(0, 10) };
+          if (a && typeof a === "object" && store.articles[k]) store.articles[k] = { art: String(a.art || "").slice(0, 12), price: String(a.price || "").slice(0, 10) };
         }
         if (o.invoiced && typeof o.invoiced === "object") for (const [k, v] of Object.entries(o.invoiced)) if (typeof v === "string") store.invoiced[k] = v;
         takeExtras(o.extras);
@@ -11904,6 +12146,13 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         takeRenames(o.renames);
         takeCars(o.otherCar);
         takePrices(o.jobPrices);
+        if (o.toll && typeof o.toll === "object") for (const [k, v] of Object.entries(o.toll)) {
+          if (!v || typeof v !== "object") continue;
+          store.toll[k] = { off: Array.isArray(v.off) ? v.off.filter((x) => typeof x === "string").slice(0, 60) : [], ok: v.ok === true,
+            add: Array.isArray(v.add) ? v.add.filter((x) => x && typeof x.id === "string" && x.at > 0 && isFinite(x.at)).slice(0, 40).map((x) => ({ id: x.id.slice(0, 20), at: Math.round(x.at), kind: x.kind === "essinge" ? "essinge" : "city", name: String(x.name || "").slice(0, 40), job: String(x.job || "").slice(0, 60) })) : [] };
+        }
+        if (o.todoOk && typeof o.todoOk === "object") for (const k of Object.keys(o.todoOk).slice(0, 400)) store.todoOk[k] = true;
+        if (["auto", "light", "dark"].includes(o.theme)) store.theme = o.theme;
         if (Array.isArray(o.waiting)) store.waiting = o.waiting.filter((w) => w && Number.isInteger(w.start) && w.start > 0).slice(0, 127).map((w) => ({ start: w.start, mark: Number.isInteger(w.mark) && w.mark > 0 && w.mark < 256 ? w.mark : 0 }));
         store.waitingMore = o.waitingMore === true && store.waiting.length > 0;
         if (o.backupAt > 0) store.backupAt = +o.backupAt;
@@ -11961,7 +12210,12 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         list.push(d);
       } catch (e) { /* a broken entry is skipped */ }
     }
-    return list.sort((a, b) => a.start - b.start);
+    list.sort((a, b) => a.start - b.start);
+    // several days on one date (the day was finished more than once): each knows it is "2 of 3"
+    const same = new Map();
+    for (const d of list) { const k = isoDate(d); if (!same.has(k)) same.set(k, []); same.get(k).push(d); }
+    for (const group of same.values()) group.forEach((d, i) => { d.nth = i + 1; d.ofN = group.length; });
+    return list;
   }
 
   // Shown until the first real day is added: the day from a real invoice.
@@ -11977,8 +12231,9 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   const EXAMPLE_PLACES = [{ name: "Nynäshamn", lat: 58.903, lon: 17.948 }, { name: "Tystberga", lat: 58.861, lon: 17.249 }];
 
   const local = (day, t) => new Date((t + day.zoneMin * 60) * 1000);
-  const dateTitle = (day) => { const d = local(day, day.start); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
-  const shortDay = (day) => { const d = local(day, day.start); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}`; };
+  const nthOf = (day) => (day.ofN > 1 ? ` · ${day.nth} of ${day.ofN}` : "");      // "2 of 3": the day was finished more than once on that date
+  const dateTitle = (day) => { const d = local(day, day.start); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]} ${d.getUTCFullYear()}` + nthOf(day); };
+  const shortDay = (day) => { const d = local(day, day.start); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}` + (day.ofN > 1 ? ` (${day.nth}/${day.ofN})` : ""); };
   const ddmmOf = (day) => { const d = local(day, day.start); return pad(d.getUTCDate()) + "/" + pad(d.getUTCMonth() + 1); };
   const clock = (day, t) => { const d = local(day, t); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); };
   const niceIso = (iso) => { const d = new Date(iso + "T00:00:00Z"); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}`; };
@@ -12037,7 +12292,9 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   if (ALL) document.documentElement.classList.add("flat");
   const TABS = { today: "Today", jobs: "Jobs", days: "Days", map: "Map", stats: "Statistics", more: "Settings" };
   let tab = "today", tabBefore = "today";
+  const scrollAt = {};      // how far down each tab was when you left it
   function setTab(name) {
+    if (!ALL && name !== tab) scrollAt[tab] = window.scrollY;
     if (name !== "more") tabBefore = name;
     tab = name;
     if (ALL) return;
@@ -12052,8 +12309,13 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     $("moreBtn").setAttribute("aria-pressed", tab === "more" ? "true" : "false");
     $("moreBtn").setAttribute("aria-label", tab === "more" ? "Close the settings" : "Settings and backup");
   }
-  function go(name) { marking = false; renaming = null; setTab(name); render(); window.scrollTo(0, 0); }
-  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => { jobPage = null; mapChosen = false; go(b.dataset.tab); });      // Jobs opens on the list, Map on the newest day
+  // A tab opens where you left it. Tapped while it is already open (a double tap), it goes back to its beginning.
+  function go(name, top) { marking = false; renaming = null; setTab(name); render(); window.scrollTo(0, top ? 0 : scrollAt[name] || 0); }
+  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
+    const again = b.dataset.tab === tab;
+    if (again) { if (tab === "jobs") jobPage = null; if (tab === "map") mapChosen = false; scrollAt[tab] = 0; }
+    go(b.dataset.tab, again);
+  });
   $("moreBtn").addEventListener("click", () => go(tab === "more" ? tabBefore : "more"));
   $("helpBtn").addEventListener("click", () => { const box = $("helpBox"); box.hidden = !box.hidden; $("helpBtn").setAttribute("aria-expanded", box.hidden ? "false" : "true"); });
   // Open one day on the Days screen (and its "Fix the times" box, if asked).
@@ -12173,6 +12435,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     });
 
     if (!day.example && !day.summed) box.appendChild(fixBox(day));
+    if (!day.example && !day.summed) { const toll = tollBox(day); if (toll) box.appendChild(toll); }
 
     // When you were on each site, to the minute: your own record next to the site's log.
     const visits = I.siteLog(day);
@@ -12378,28 +12641,42 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
       const sum = open.reduce((s, r) => s + (r.amount || 0), 0);
       items.push([`${jobs.size} ${jobs.size === 1 ? "job" : "jobs"} to invoice` + (sum > 0 ? ` · ${kr(sum)} kr` : ""), () => { jobPage = null; go("jobs"); }]);
     }
-    // 2. places without a name, in the last two weeks
-    const nameless = recent.map((d) => [d, unnamed(d).length]).filter((x) => x[1] > 0), nPlaces = nameless.reduce((s, x) => s + x[1], 0);
-    if (nPlaces) items.push([`${nPlaces} ${nPlaces === 1 ? "place has" : "places have"} no name`, () => openDay(nameless[nameless.length - 1][0].key)]);
-    // 3. a day that runs past midnight: was the watch left on?
+    // An item with a third entry can be answered with OK ("it is right"): it is then not asked again.
+    const okay = (id) => () => { store.todoOk[id] = true; save(); render(); };
+    // 2. a day that runs past midnight: was the watch left on?
     for (const d of recent) {
       const last = d.parts.length ? isoAt(d, d.parts[d.parts.length - 1].to - 1) : isoDate(d);
-      if (!d.summed && last > isoDate(d)) items.push([`${niceIso(isoDate(d))} runs past midnight. Right?`, () => openDay(d.key, true)]);
+      if (!d.summed && last > isoDate(d) && !store.todoOk["night|" + d.key]) items.push([`${shortDay(d)} runs past midnight. Right?`, () => openDay(d.key, true), okay("night|" + d.key)]);
+    }
+    // 3. Trängselskatt that the page worked out by itself: is it right?
+    for (const d of recent) {
+      const toll = tollOf(d), auto = toll.priced.filter((p) => p.auto && p.kr > 0);
+      if (auto.length && !toll.ok) items.push([`${shortDay(d)}: trängselskatt ${toll.sum} kr, ${auto.length === 1 ? "1 passage" : auto.length + " passages"}. Right?`, () => openDay(d.key), () => { tollNote(d.key).ok = true; save(); render(); }]);
     }
     // 4. weekdays with nothing, since your first day, in the last two weeks
     const by = tally(list), first = Math.max(dayNo(isoDate(list[0])), dayNo(since)), gaps = [];
-    for (let n = first; n < dayNo(today); n++) { const wd = dateOf(n).getUTCDay(); if (wd >= 1 && wd <= 5 && !by.has(n)) gaps.push(n); }
+    for (let n = first; n < dayNo(today); n++) { const wd = dateOf(n).getUTCDay(); if (wd >= 1 && wd <= 5 && !by.has(n) && !store.todoOk["gap|" + n]) gaps.push(n); }
     if (gaps.length) {
       const names = gaps.slice(-3).map((n) => niceIso(dateOf(n).toISOString().slice(0, 10)));
-      items.push([`Nothing on ${names.join(", ")}` + (gaps.length > 3 ? ` and ${gaps.length - 3} more` : ""), () => { const n = gaps[gaps.length - 1]; calMonth = dateOf(n).toISOString().slice(0, 7); calPick = n; setTab("days"); render(); goTo($("calAct")); }]);
+      items.push([`Nothing on ${names.join(", ")}` + (gaps.length > 3 ? ` and ${gaps.length - 3} more` : ""), () => { const n = gaps[gaps.length - 1]; calMonth = dateOf(n).toISOString().slice(0, 7); calPick = n; setTab("days"); render(); goTo($("calAct")); }, () => { for (const n of gaps) store.todoOk["gap|" + n] = true; save(); render(); }]);
     }
-    for (const [text, act] of items) {
+    for (const [text, act, ok] of items) {
       const li = el("li"), b = el("button", "todo-row"); b.type = "button";
       b.append(el("span", "", text), el("span", "go-mark", "›"));
       b.addEventListener("click", act);
-      li.appendChild(b); ul.appendChild(li);
+      li.appendChild(b);
+      if (ok) { const yes = el("button", "btn small todo-ok", "OK"); yes.type = "button"; yes.setAttribute("aria-label", "It is right: " + text); yes.addEventListener("click", ok); li.appendChild(yes); }
+      ul.appendChild(li);
     }
     if (items.length) wrap.appendChild(ul); else wrap.appendChild(el("p", "hint", "Nothing is waiting. All is up to date."));
+    // not a task, only a hint: a spot without a name can get one
+    const nameless = recent.filter((d) => unnamed(d).length > 0);
+    if (nameless.length) {
+      const tip = el("p", "tip"), show = el("button", "linkish", "Show me"); show.type = "button"; tip.id = "placeTip";
+      show.addEventListener("click", () => openDay(nameless[nameless.length - 1].key));
+      tip.append(el("span", "", "A stop without a name can be given one in its day. The name then stands on the invoice lines."), show);
+      wrap.appendChild(tip);
+    }
     return wrap;
   }
 
@@ -12973,6 +13250,11 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     const listed = [];                                    // the rows under the map, for one day
     for (const day of shown) {
       let n = 0;
+      // where trängselskatt was passed: the time and the amount, at the spot
+      for (const p of tollOf(day).priced) {
+        const at = p.lat ? p : Toll.STATIONS.find((s) => s.name === p.name) || Toll.ESSINGE;
+        L.marker([at.lat, at.lon], { icon: L.divIcon({ className: "toll-icon", html: `<span>${p.clock} · ${p.kr} kr</span>`, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(mapLayer);
+      }
       for (const r of T.rows(day.parts)) {
         if (r.kind === "pause") { listed.push({ kind: "pause", r, day }); continue; }
         n++;
@@ -13095,7 +13377,89 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   }
 
   // ---- invoice per job ------------------------------------------------------
-  const ARTKEY = { drive: "drive", km: "km", work: "work" };
+  const ARTKEY = { drive: "drive", km: "km", work: "work", toll: "toll" };
+
+  // ---- Trängselskatt ---------------------------------------------------------------------
+  // What the page works out by itself (where a drive in your own car crossed the edge of Stockholm's inner
+  // city) and what you changed by hand: passages taken away, passages added. All of it with its amount.
+  const tollNote = (key) => store.toll[key] || (store.toll[key] = { off: [], add: [], ok: false });
+  const tollSeen = new Map();     // one drive's crossings, worked out once
+  function tollOf(day) {
+    const mine = store.toll[day.key] || { off: [], add: [], ok: false }, all = [];
+    if (!day.example && !day.summed) day.parts.forEach((p) => {
+      if (p.kind !== "drive" || theirCar(p)) return;
+      const sig = [p.from, p.to, p.a && p.a.lat, p.a && p.a.lon, p.b && p.b.lat, p.b && p.b.lon, p.route ? p.route.length : 0].join("|");
+      if (!tollSeen.has(sig)) { if (tollSeen.size > 4000) tollSeen.clear(); tollSeen.set(sig, Toll.crossings(p)); }
+      for (const c of tollSeen.get(sig)) { const id = "a" + Math.round(c.at / 60) + c.kind[0]; all.push(Object.assign({}, c, { id, job: p.project || "", auto: true, off: mine.off.includes(id) })); }
+    });
+    for (const x of mine.add) all.push({ id: x.id, at: x.at, kind: x.kind, name: x.name, job: x.job, auto: false, off: false });
+    all.sort((a, b) => a.at - b.at);
+    const priced = Toll.priced(all.filter((p) => !p.off), day.zoneMin);
+    return { all, priced, sum: priced.reduce((s, p) => s + p.kr, 0), ok: mine.ok === true };
+  }
+  // The invoice lines: for each job and date one line, with every passage in it.
+  function tollRows(day) {
+    const groups = new Map();
+    for (const p of tollOf(day).priced) { if (p.kr <= 0) continue; const k = p.job + "|" + p.date; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+    return [...groups.values()].map((g) => ({ kind: "toll", project: g[0].job, at: g[0].at, qty: 1, unit: "st", kr: g.reduce((s, p) => s + p.kr, 0), passages: g,
+      text: `${g[0].date.slice(8)}/${g[0].date.slice(5, 7)} Trängselskatt ` + g.map((p) => `${p.clock} ${p.name} ${p.kr}kr`).join(", ") }));
+  }
+  function tollBox(day) {
+    const toll = tollOf(day), drives = day.parts.filter((p) => p.kind === "drive" && !theirCar(p));
+    if (!toll.all.length && !drives.length) return null;
+    const box = el("div", "toll"), key = day.key, adding = tollAdding === key;
+    box.id = "toll-" + key;
+    box.appendChild(el("h3", "", "Trängselskatt" + (toll.sum ? ` · ${toll.sum} kr` : "")));
+    if (toll.all.length) {
+      const ul = el("ul"), byId = new Map(toll.priced.map((p) => [p.id, p]));
+      for (const p of toll.all) {
+        const q = byId.get(p.id), li = el("li", p.off ? "off" : ""), act = el("button", "linkish", p.off ? "Put back" : "Take away"); act.type = "button";
+        const d = local(day, p.at), clockText = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+        li.append(el("b", "", clockText), el("span", "", p.name + (p.kind === "essinge" && p.name !== "Essingeleden" ? " (Essingeleden)" : "")), el("span", "kr", p.off ? "" : `${q.kr} kr`));
+        const notes = [jobName(p.job), p.auto ? "worked out from the drive" : "added by you"];
+        if (q && q.free) notes.push(`free: ${q.free}`); else if (q && q.capped) notes.push(`the day's most is ${Toll.capOf(q.date)} kr`); else if (q && q.full === 0) notes.push("free at this hour");
+        const small = el("small", "", notes.join(" · ") + " · ");
+        act.addEventListener("click", () => {
+          const note = tollNote(key);
+          if (!p.auto) note.add = note.add.filter((x) => x.id !== p.id); else if (p.off) note.off = note.off.filter((x) => x !== p.id); else note.off.push(p.id);
+          note.ok = true; save(); render();
+        });
+        small.appendChild(act); li.appendChild(small); ul.appendChild(li);
+      }
+      box.appendChild(ul);
+    } else box.appendChild(el("p", "hint", "No passage found on this day's drives."));
+    if (toll.priced.some((p) => p.auto) && !toll.ok) box.appendChild(el("p", "hint", "Worked out from where the watch was. The edge of the inner city is only about right here: check it against what you know, and against Transportstyrelsen's bill."));
+    if (adding) {
+      const form = el("form", "toll-form"), time = el("input"), where = el("select"), job = el("select"), save1 = el("button", "btn small go wide", "Add the passage"), cancel = el("button", "btn small wide", "Cancel");
+      form.id = "toll-form-" + key; time.type = "time"; time.required = true; time.setAttribute("aria-label", "When you passed"); where.setAttribute("aria-label", "Where you passed"); job.setAttribute("aria-label", "For which job");
+      const noon = local(day, day.parts.length ? day.parts[0].from : day.start); time.value = pad(noon.getUTCHours()) + ":" + pad(noon.getUTCMinutes());
+      for (const s of [Toll.ESSINGE].concat(Toll.STATIONS.slice().sort((a, b) => a.name.localeCompare(b.name, "sv")))) { const o = el("option", "", s.name); o.value = s.name; where.appendChild(o); }
+      where.value = Toll.STATIONS[0].name;
+      const jobs = [...new Set(day.parts.map((p) => p.project || ""))];
+      for (const j of jobs) { const o = el("option", "", jobName(j)); o.value = j; job.appendChild(o); }
+      job.hidden = jobs.length < 2; if (job.hidden) where.classList.add("wide");
+      save1.type = "submit"; cancel.type = "button"; cancel.addEventListener("click", () => { tollAdding = null; render(); });
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const m = /^(\d\d):(\d\d)$/.exec(time.value);
+        if (!m) { say("error", "Choose the time of the passage."); return; }
+        // the time is on the day's own clock; a time before the day began is taken as after midnight
+        const d0 = local(day, day.start), midnight = day.start - (d0.getUTCHours() * 3600 + d0.getUTCMinutes() * 60 + d0.getUTCSeconds());
+        let at = midnight + (+m[1]) * 3600 + (+m[2]) * 60;
+        if (at < day.start - 3600) at += 86400;
+        const note = tollNote(key);
+        note.add.push({ id: "m" + Date.now().toString(36), at, kind: where.value === Toll.ESSINGE.name ? "essinge" : "city", name: where.value, job: job.value });
+        note.ok = true; tollAdding = null; save(); render(); say("ok", `Added a passage at ${where.value}, ${time.value}.`);
+      });
+      form.append(time, where, job, save1, cancel); box.appendChild(form);
+    } else {
+      const add = el("button", "linkish", "Add a passage"); add.type = "button"; add.id = "toll-add-" + key;
+      add.addEventListener("click", () => { tollAdding = key; render(); });
+      box.appendChild(add);
+    }
+    return box;
+  }
+  let tollAdding = null;
   const jobName = (j) => j || "No project";
   const num = (text) => { const v = parseFloat(String(text).replace(/\s/g, "").replace(",", ".")); return isFinite(v) ? v : null; };
   const money = (v) => v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
@@ -13129,6 +13493,8 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
         const price = num(own || a.price);
         out.push({ day, date: rowDate(day, row), when: day.start, job: row.project || "", row, key: day.key + "|" + (row.project || ""), art: a.art, price, amount: price === null ? null : Math.round(row.qty * price * 100) / 100 });
       }
+      // Trängselskatt: one line per job and date, at what was passed (not a price of yours)
+      for (const row of tollRows(day)) out.push({ day, date: rowDate(day, row), when: day.start, job: row.project || "", row, key: day.key + "|" + (row.project || ""), art: store.articles.toll.art, price: row.kr, amount: row.kr, toll: true });
     }
     for (const x of store.extras) {
       out.push({ extra: x, date: x.date, when: Date.parse(x.date + "T23:59:00Z") / 1000, job: x.job, row: { kind: "extra", text: x.text, qty: x.qty, unit: x.unit }, key: "x|" + x.id, art: "", price: x.price, amount: x.price === null ? null : Math.round(x.qty * x.price * 100) / 100 });
@@ -13381,7 +13747,7 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   let moneyPeriod = "month";
   const kr = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   function renderMoney(list) {
-    const every = allRows(list), rows = every.filter((r) => r.row.qty > 0);
+    const every = allRows(list), rows = every.filter((r) => r.row.qty > 0 && !r.toll);       // trängselskatt is passed on, not earned
     $("money").hidden = rows.length === 0;
     $("statsEmpty").hidden = rows.length > 0 || list.length > 0;
     if (!rows.length) return;
@@ -13614,6 +13980,11 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
     for (const [id, kind, field] of [["artDrive", "drive", "art"], ["priceDrive", "drive", "price"], ["artKm", "km", "art"], ["priceKm", "km", "price"], ["artWork", "work", "art"], ["priceWork", "work", "price"]]) {
       if (document.activeElement !== $(id)) $(id).value = store.articles[kind][field];
     }
+    if (document.activeElement !== $("artToll")) $("artToll").value = store.articles.toll.art;
+    for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === store.theme;
+    $("placesFold").hidden = store.places.length === 0;
+    $("placesSum").textContent = store.places.length === 1 ? "Show the place" : `Show the ${store.places.length} places`;
+    if (ALL) $("placesFold").open = true;
     $("placesBox").hidden = ALL && store.places.length === 0;
     $("placesEmpty").hidden = store.places.length > 0;
     $("placesTitle").textContent = `Places (${store.places.length})`;
@@ -13767,6 +14138,10 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   document.addEventListener("visibilitychange", () => { if (document.hidden) closeScanner(); });      // the camera never stays on behind your back
 
   for (const r of document.querySelectorAll('input[name="round"]')) r.addEventListener("change", () => { if (r.checked) { store.roundMin = Number(r.value); save(); render(); } });
+  // Looks: as the phone is set, or always light, or always dark
+  function applyTheme() { if (store.theme === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = store.theme; }
+  for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener("change", () => { if (r.checked) { store.theme = r.value; applyTheme(); save(); render(); } });
+  $("artToll").addEventListener("change", () => { store.articles.toll.art = $("artToll").value.trim().slice(0, 12); save(); render(); });
   $("foldAll").addEventListener("click", () => {
     const list = days().filter((d) => $("day-" + d.key));      // the days on the screen
     if (list.some((d) => openDays.has(d.key))) openDays.clear(); else for (const d of list) openDays.add(d.key);
@@ -13775,12 +14150,13 @@ if (typeof module === "object" && module.exports) module.exports = WorkTrackScan
   $("copyAll").addEventListener("click", () => copy(days().map((d) => I.asText(linesOf(d).rows)).filter(Boolean).join("\n"), () => flash($("copyAll"), "Copied")));
 
   // ---- which version this is, and getting the next one --------------------------------
-  const APP = "13", BUILT = "2 Dec 2026";
+  const APP = "14", BUILT = "2 Dec 2026";
   $("aboutText").textContent = `WorkTrack Days, app ${APP}` + (BUILT.startsWith("__") ? "." : `, made ${BUILT}.`);
   $("updateNow").addEventListener("click", () => location.reload());
   $("updateCheck").hidden = true;
 
   load();
+  applyTheme();
   { const first = days(); if (first.length === 1) openDays.add(first[0].key); }
   setTab("today");
   render();
